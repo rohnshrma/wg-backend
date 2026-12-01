@@ -758,7 +758,13 @@ export const getStudentCommunications = asyncHandler(
       MessageLog.find({
         $or: [
           { channel: 'email', to: { $in: emails } },
-          ...(phonePattern ? [{ channel: 'whatsapp', to: { $regex: phonePattern } }] : []),
+          ...(phonePattern
+            ? [
+                { channel: 'whatsapp', to: { $regex: phonePattern } },
+                // Inbound WhatsApp replies from the student.
+                { channel: 'whatsapp', from: { $regex: phonePattern } },
+              ]
+            : []),
         ],
       })
         .sort({ createdAt: -1 })

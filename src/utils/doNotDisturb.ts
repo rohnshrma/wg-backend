@@ -1,5 +1,7 @@
 import Student from '../models/Student';
 import User from '../models/User';
+import Enquiry from '../models/Enquiry';
+import WhatsAppContact from '../models/WhatsAppContact';
 
 /**
  * Regex matching any stored phone string whose last 10 digits are the same
@@ -12,11 +14,25 @@ export const phoneSuffixPattern = (phone: string): string | null => {
   return `${last10.split('').join('\\D*')}\\D*$`;
 };
 
+export const lastTenDigits = (phone: string): string | null => {
+  const last10 = (phone || '').replace(/[^0-9]/g, '').slice(-10);
+  return last10.length === 10 ? last10 : null;
+};
+
 /**
- * Do Not Disturb is absolute: once an admin mutes a student, nothing at all
- * is emailed or WhatsApped to them — reminders, receipts, notices, anything —
- * until they're unmuted. It's enforced here, at the lowest send layer, so no
- * caller can forget to check it.
+ * Do Not Disturb is absolute: once someone is muted, nothing at all is
+ * emailed or WhatsApped to them (reminders, receipts, notices, enquiry
+ * follow-ups, anything) until an admin unmutes. It's enforced here, at the
+ * lowest send layer, so no caller can forget to check it.
+ *
+ * Three sources of DND:
+ *  - a Student muted by an admin (`notificationsMuted`)
+ *  - an Enquiry marked DND (STOP / "Not interested" / admin)
+ *  - a WhatsApp contact that opted out (WhatsApp channel only)
+ *
+ * Fails closed: if the lookup itself errors, the message is treated as
+ * muted. A missed reminder is recoverable; messaging someone who said stop
+ * is not.
  */
 export const isRecipientMuted = async (
   channel: 'email' | 'whatsapp',
@@ -29,21 +45,26 @@ export const isRecipientMuted = async (
       // Match the profile contact email and the login email (password
       // reset etc. go to the latter), which can differ.
       const user = await User.findOne({ email }).select('_id');
-      return !!(await Student.exists({
+      const studentMuted = await Student.exists({
         notificationsMuted: true,
         $or: [{ email }, ...(user ? [{ userId: user._id }] : [])],
-      }));
+      });
+      if (studentMuted) return true;
+      return !!(await Enquiry.exists({ email, doNotDisturb: true }));
     }
     // Phone numbers are stored in mixed formats (+91…, 91…, bare 10 digits),
     // so match on the last 10 digits.
     const pattern = phoneSuffixPattern(to);
-    if (!pattern) return false;
-    return !!(await Student.exists({
-      studentContactNumber: { $regex: pattern },
-      notificationsMuted: true,
-    }));
+    const last10 = lastTenDigits(to);
+    if (!pattern || !last10) return false;
+    const [studentMuted, enquiryMuted, optedOut] = await Promise.all([
+      Student.exists({ studentContactNumber: { $regex: pattern }, notificationsMuted: true }),
+      Enquiry.exists({ mobile: last10, doNotDisturb: true }),
+      WhatsAppContact.exists({ mobile: last10, optedOut: true }),
+    ]);
+    return !!(studentMuted || enquiryMuted || optedOut);
   } catch (error) {
-    console.error('Do Not Disturb lookup failed:', error);
-    return false;
+    console.error('Do Not Disturb lookup failed, suppressing the message to be safe:', error);
+    return true;
   }
 };

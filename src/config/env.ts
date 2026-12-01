@@ -48,6 +48,18 @@ const envSchema = z
     WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().default(''),
     WHATSAPP_ADMIN_PHONE: z.string().default(''),
     ADMIN_WHATSAPP: z.string().default(''),
+    // WhatsApp webhook + Graph API. All optional: when unset the server still
+    // boots and the WhatsApp endpoints answer 503 (no repeat of the
+    // passport.ts crash-on-missing-env problem).
+    // App secret of the Meta developer app; verifies X-Hub-Signature-256.
+    WHATSAPP_APP_SECRET: z.string().default(''),
+    // Any long random string; the same value is typed into Meta's webhook config.
+    WHATSAPP_VERIFY_TOKEN: z.string().default(''),
+    // Graph API version used for every WhatsApp call.
+    WHATSAPP_GRAPH_VERSION: z
+      .string()
+      .regex(/^v\d+\.\d+$/, 'WHATSAPP_GRAPH_VERSION must look like v24.0')
+      .default('v24.0'),
 
     // Google OAuth
     GOOGLE_CLIENT_ID: z.string().default(''),

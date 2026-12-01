@@ -48,3 +48,18 @@ export class ValidationError extends ApiError {
     this.errors = errors;
   }
 }
+
+// A feature whose credentials/config aren't set (e.g. WhatsApp before its
+// env vars exist). The server keeps running; only that feature answers 503.
+export class ServiceUnavailableError extends ApiError {
+  constructor(message = 'Service Unavailable') {
+    super(503, message);
+  }
+}
+
+// An upstream provider (Meta, etc.) refused or failed the request.
+export class BadGatewayError extends ApiError {
+  constructor(message = 'Bad Gateway') {
+    super(502, message);
+  }
+}

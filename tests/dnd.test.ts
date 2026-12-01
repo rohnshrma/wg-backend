@@ -210,7 +210,10 @@ describe('Communications history', () => {
     expect(res.status).toBe(200);
     const { messages } = res.body.data;
     expect(messages).toHaveLength(3);
-    expect(messages.map((m: any) => m.status).sort()).toEqual(['sent', 'sent', 'suppressed']);
+    // WhatsApp isn't configured or switched on in this suite, so its row is
+    // honestly "failed" with the reason, rather than a fake "sent".
+    expect(messages.map((m: any) => m.status).sort()).toEqual(['failed', 'sent', 'suppressed']);
+    expect(messages.find((m: any) => m.channel === 'whatsapp').error).toMatch(/switched off/);
     expect(messages.find((m: any) => m.subject === 'Fee reminder').preview).toContain('Pay ₹5,000');
   });
 });

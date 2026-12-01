@@ -2,6 +2,24 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
+## 2026-12-01 — WhatsApp admissions desk, M1 (foundation)
+
+- **New**: WhatsApp Cloud API webhook at `GET/POST /api/webhooks/whatsapp`. GET does Meta's verify-token handshake. POST checks `X-Hub-Signature-256` (HMAC of the raw body with `WHATSAPP_APP_SECRET`) and handles incoming messages, template button taps, delivered/read/failed receipts, and template status/category changes. Redeliveries are deduped by Meta's message ID; on a processing error the dedupe row is rolled back and Meta retries (same pattern as the Razorpay webhook).
+- **New**: `sendTemplateMessage` (approved templates only) and `sendFreeformMessage`/`sendFreeformText` (only inside the 24-hour customer-service window, tracked per number in the new `WhatsAppContact` model). Every send goes through one exit point, `postWhatsAppMessage`, which applies DND → master switch → credentials check, and logs every outcome.
+- **New**: the six message templates are defined in code (`src/whatsapp/templateDefinitions.ts`), seeded into the new `WhatsAppTemplate` collection, submitted to and synced from Meta.
+- **New**: per-business `WhatsAppSettings` document: master switch (**default off**), phone number/WABA ID overrides, alert numbers, template language.
+- **New**: admin API `/api/whatsapp/{status,settings,templates,templates/sync,templates/:name/submit,templates/:name/test}`.
+- **New**: `scripts/whatsappSetup.ts` for number registration (`request-code`, `verify-code`, `register`), `subscribe-app`, templates, `switch on|off`, `alert-numbers` and `test-template`. Runs in the Render shell so secrets never leave Render. Step-by-step guide in `docs/WHATSAPP_SETUP.md`.
+- **New**: opt-out. STOP / "Not interested" (English, Hinglish, Hindi, or the template button), or Meta error 131050, opts the contact out and sets the new `Enquiry.doNotDisturb` on every enquiry for that mobile. No confirmation message is sent.
+- **Changed**: `isRecipientMuted` now also honours enquiry DND (WhatsApp and email) and WhatsApp opt-outs, and **fails closed**: if the lookup errors, the message is suppressed instead of sent.
+- **Changed**: `MessageLog` gains `direction`, `from`, `providerMessageId` (unique when set), `messageType`, `templateName`, `deliveryStatus`/`deliveredAt`/`readAt`/`failedAt`, `pricingCategory` and `enquiryId`, plus a `received` status for inbound messages. Student communications history now also shows the student's inbound WhatsApp replies.
+- **Changed**: legacy WhatsApp helpers (welcome, receipts, reminders) now log `failed: not_configured` / `disabled` instead of attempting a doomed request when WhatsApp isn't set up or switched on.
+- **Fix (pre-empted)**: `express-mongo-sanitize` strips query keys containing `.`, which would have deleted Meta's `hub.*` verification parameters, so the webhook could never have been verified. The handler reads them from the raw URL.
+- **Changed**: `apiLimiter` skips `/api/webhooks/*`. These are HMAC-verified, and WhatsApp receipts alone would exceed 100 requests per 15 minutes.
+- New optional env vars: `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_GRAPH_VERSION` (default `v24.0`). All optional: when unset, the server boots and the feature answers 503.
+- New `ServiceUnavailableError` (503) and `BadGatewayError` (502) in `utils/apiError.ts`.
+- Tests: `tests/whatsapp.test.ts` (38) and `tests/whatsappUnconfigured.test.ts` (4). 180/180 total. One `dnd.test.ts` expectation updated: an unconfigured WhatsApp send is now honestly `failed`, not a fake `sent`.
+
 ## 2026-10-08
 
 - **New**: admin can pause/resume a student's account (`PATCH /api/students/:id/pause`, `/resume`). Pausing records a required reason on `Student` (`isPaused`/`pauseReason`/`pausedAt`/`pausedBy`) and sends an email the admin previews and can edit (subject + body) before it goes out — `sendAccountPausedEmail` renders it in a new red/`danger`-themed variant of the shared email template. The copy never attributes the action to "the admin"; it's phrased institutionally. Login is **not** blocked — the student can still sign in; the frontend shows a blocking popup with the reason and support contact details instead.

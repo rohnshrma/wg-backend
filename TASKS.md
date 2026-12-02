@@ -28,7 +28,10 @@ See `ROADMAP.md` "WhatsApp + AI admissions desk — M1" / "— M2".
 
 **Then (engineering):**
 - [ ] Write `parseJustdialSms` / `parseJustdialEmail` against the samples + one test per sample (`tests/fixtures/justdial/`)
-- [ ] M3 AI agent · M4 admin/counsellor UI (incl. a "send intro" button for staff-typed enquiries, inbound-leads review page) · M5 doc-keeper
+- [x] Basic WhatsApp chat view (read, reply, templates, unread, takeover), moved into M2 (2026-12-02)
+- [ ] Check on a real phone once WhatsApp is live: open a chat from the notification, reply, send a template, toggle takeover
+- [ ] Check `trust proxy` (all visitors may share one rate-limit bucket behind Render/Vercel)
+- [ ] M3 AI agent · M4 admin/counsellor UI (FAQ editor, demo slots, templates page, settings, analytics; a "send intro" button for staff-typed enquiries; inbound-leads review page) · M5 doc-keeper
 
 **Milestones:** M1 ✅ (local) · M2 ✅ except the parsers (local) · M3 · M4 · M5
 

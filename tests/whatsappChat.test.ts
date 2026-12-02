@@ -290,3 +290,22 @@ describe('access', () => {
     expect((await student.get('/api/enquiries/whatsapp-inbox')).status).toBe(403);
   });
 });
+
+// ------------------------------------------------------------ rate limit
+
+describe('chat polling has its own rate-limit budget', () => {
+  // Limiters are skipped under NODE_ENV=test, so this pins the routing rule:
+  // exactly the read-only polling GETs move to the per-session budget.
+  const { isChatPoll } = jest.requireActual('../src/middleware/rateLimiter');
+  const id = '64b7f0c2a1b2c3d4e5f60718';
+  it.each([
+    ['GET', '/enquiries/whatsapp-unread', true],
+    ['GET', '/enquiries/whatsapp-inbox', true],
+    ['GET', `/enquiries/${id}/whatsapp`, true],
+    ['GET', '/notifications', true],
+    ['POST', `/enquiries/${id}/whatsapp/reply`, false],
+    ['POST', '/auth/login', false],
+    ['GET', '/enquiries', false],
+    ['GET', `/enquiries/${id}`, false],
+  ])('%s %s → %s', (method, path, expected) => expect(isChatPoll({ method, path })).toBe(expected));
+});

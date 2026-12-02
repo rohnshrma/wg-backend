@@ -20,7 +20,19 @@ Notable changes to the backend. Full context and rationale for each entry lives 
 - First template: Justdial with a known course → `enquiry_received_course`, otherwise `enquiry_received`; website → `website_enquiry_generic`. The enquiry date is in IST, as "2 Dec 2026".
 - "Stop messages" is an opt-out button. "Get details" gets a course picker (course unknown) or a "counsellor will reply with the … details" note, until M3's assistant takes over.
 - `submit-templates [names…]` syncs with Meta first, so templates already at Meta are never resubmitted. `sync-templates` seeds first.
-- Tests: `tests/leadCapture.test.ts` (61), `tests/whatsapp.test.ts` (41). 244/244 total. Setup guides: `docs/LEAD_CAPTURE_SETUP.md`, `docs/WHATSAPP_SETUP.md` Step 8.
+- **New: staff WhatsApp chat view (API)**, so a person can read and answer chats from day one. Everything goes under `/api/enquiries` with the same access rule as the CRM (counsellors: own enquiries only):
+  - `GET /whatsapp-inbox` (chats, latest first; `?unread=1`, `?search=`)
+  - `GET /whatsapp-unread` (badge count)
+  - `GET /:id/whatsapp` (thread newest first, built from `MessageLog`, paged with `?before=`; also returns the 24-hour window, opt-out state, takeover state, and the approved templates with suggested values)
+  - `POST /:id/whatsapp/read`
+  - `POST /:id/whatsapp/reply` (free-form, inside the window only; 409 outside it or on DND)
+  - `POST /:id/whatsapp/template` (approved enquirer templates only; the value count must match the template)
+  - `PATCH /:id/whatsapp/takeover`
+- **New: `Enquiry.whatsapp`** (`unread`, last message, `humanTakeover`) and `MessageLog.sentBy`. Inbound messages count as unread. The first message of a WhatsApp-initiated chat is linked to the enquiry it creates. Replying by hand turns takeover on. While takeover is on, the "Get details" automatic replies stay quiet (and so will M3's assistant). The new-message notification now opens the chat (`/admin/crm/whatsapp?id=…` or `/counsellor/whatsapp?id=…`).
+- **Fix (found in the browser check): chat polling would have locked staff out.** An open chat polls every few seconds, and `apiLimiter` allows 100 requests per 15 minutes per IP, so in about 6 minutes every request was answering 429, login included. Polling GETs (`whatsapp-inbox`, `whatsapp-unread`, `/:id/whatsapp`, `/notifications`) now have their own budget, `chatPollLimiter`: 600 per 15 minutes, counted per login session. The frontend also polls less often and pauses in background tabs.
+- **Open question, not changed:** the app doesn't set Express `trust proxy`. Behind Render (and Vercel's `/api` rewrite), every visitor may therefore count as one IP for every limiter. Not verified in production.
+- Tests: `tests/whatsappChat.test.ts` (22).
+- Tests: `tests/leadCapture.test.ts` (61), `tests/whatsapp.test.ts` (41), `tests/whatsappChat.test.ts` (22). 266/266 total. Setup guides: `docs/LEAD_CAPTURE_SETUP.md`, `docs/WHATSAPP_SETUP.md` Step 8.
 
 ## 2026-12-01 — WhatsApp admissions desk, M1 (foundation)
 

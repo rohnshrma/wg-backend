@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
 
 // The limiters count per-IP across a 15-minute window, but a whole Jest run
@@ -12,7 +13,7 @@ const skipInTests = () => process.env.NODE_ENV === 'test';
 // (sent/delivered/read) per message from a handful of Meta IPs, which would
 // exhaust 100/15min on an ordinary day and make Meta drop events.
 export const apiLimiter = rateLimit({
-  skip: (req) => skipInTests() || req.path.startsWith('/webhooks/'),
+  skip: (req) => skipInTests() || req.path.startsWith('/webhooks/') || isChatPoll(req),
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 100, // limit each IP to 100 requests per windowMs
   message: {
@@ -49,6 +50,33 @@ export const inquiryLimiter = rateLimit({
     success: false,
     message: 'Too many inquiries submitted, please try again later',
   },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Staff chat polling (the WhatsApp chat view, its unread badge and the
+// notification badge). An open chat polls every few seconds, which would
+// exhaust `apiLimiter`'s 100 per 15 minutes in minutes and lock the person
+// out of everything, login included. These read-only GETs get their own,
+// larger budget, counted per logged-in session (auth cookie) so colleagues
+// behind one office IP don't share it.
+const CHAT_POLL_PATHS = [
+  /^\/enquiries\/whatsapp-(inbox|unread)$/,
+  /^\/enquiries\/[0-9a-fA-F]{24}\/whatsapp$/,
+  /^\/notifications$/,
+];
+export const isChatPoll = (req: { method: string; path: string }) =>
+  req.method === 'GET' && CHAT_POLL_PATHS.some((re) => re.test(req.path));
+
+export const chatPollLimiter = rateLimit({
+  skip: (req) => skipInTests() || !isChatPoll(req),
+  windowMs: 15 * 60 * 1000,
+  max: 600, // ~40/min: a chat open all day stays well under this
+  keyGenerator: (req) => {
+    const token: string | undefined = req.cookies?.token;
+    return token ? `session:${crypto.createHash('sha256').update(token).digest('hex')}` : `ip:${req.ip}`;
+  },
+  message: { success: false, message: 'Too many requests, please try again in a few minutes' },
   standardHeaders: true,
   legacyHeaders: false,
 });

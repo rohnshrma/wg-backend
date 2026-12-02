@@ -40,7 +40,7 @@
 
 ## WhatsApp + AI admissions desk — M2 lead capture (2026-12-02)
 
-**Branch:** `feat/whatsapp-m2-lead-capture`, stacked on M1 in both worktrees (`_wt/backend`, `_wt/frontend`). Committed locally, not pushed. PR #2 targets `main` after PR #1 merges.
+**Branch:** `feat/whatsapp-m2-lead-capture` in both worktrees (backend stacked on M1; frontend off `main`). Pushed 2026-12-02 with Rohan's OK; backend PR #2 is based on the M1 branch until PR #1 merges. Not merged: Rohan reviews and merges.
 
 **What's automatic now vs. waiting on samples:**
 - **Fully automatic:** website enquiries and WhatsApp-initiated chats → Enquiry → first message within seconds, plus admin and staff alerts.
@@ -56,6 +56,13 @@
 - **WhatsApp-initiated greeting is free-form** (they wrote first, so we're inside the window) with a list picker of 5 courses. M3's AI replaces it.
 
 **Real bug caught by a test:** "last 10 digits" matching, used throughout for Indian numbers, is wrong for WhatsApp IDs, which are full international numbers. UK `447700900123` ends in `7700900123`, a valid-looking Indian mobile. A foreign sender would have been linked to, or turned into, an Indian enquiry, and later templates would have gone to a stranger at +91 77009 00123. Their STOP could also have DND'd the wrong person. Fixed with `indianMobileFromWaId` (`91` + 10 digits only). The send-side DND check keeps last-10 matching on purpose, because there an over-match only suppresses more. Regression test added.
+
+**Templates aligned to the ones Rohan got approved (2026-12-02, later the same day):** Rohan created the templates by hand in WhatsApp Manager rather than submitting ours, because Meta's pre-check classed the course-picker buttons, "fees" and "Book free demo" as MARKETING. The approved Utility templates (`en`) are `enquiry_received` [name, date], `enquiry_received_course` [name, course, date] and `enquiry_followup` [name, date], each with "Get details" / "Stop messages" buttons. The code now matches them word for word (a test pins the bodies), and the old `course_enquiry_*` and day 1/3/7 definitions are gone (follow-ups are on hold until M3).
+- **First template:** Justdial with a known course → `enquiry_received_course`; Justdial otherwise → `enquiry_received`; website → `website_enquiry_generic`, redefined in the same style ("via our website"). The date is when they enquired, in IST, built by hand ("2 Dec 2026"): `toLocaleDateString` gives "Sept" or "Sep" depending on the ICU version.
+- **`staff_new_enquiry_alert`** is redefined as plain Utility: "New enquiry: {{1}}, {{2}}, course {{3}}, received {{4}}. Open the CRM to respond." (name, mobile, course, "via Website, 2 Dec 2026 7:42 pm"). It and `website_enquiry_generic` are the only two left to submit.
+- **"Stop messages"** joins "Not interested" as an opt-out button (`OPT_OUT_BUTTONS`).
+- **"Get details" isn't left unanswered before M3.** Course unknown → a free-form course picker; the pick is saved and acknowledged. Course known → "A Webigeeks counsellor will reply here with the … details." Typed replies get no automatic answer: the owner is notified and replies in the window. M3's assistant replaces this.
+- **`submit-templates [names…]`** now syncs with Meta first, so a template that already exists there (made by hand) is never submitted again, and it can be limited to named templates. `sync-templates` seeds first, so it works on a fresh database.
 
 **Frontend:** `whatsapp` added to the CRM's sources and labels. The "add enquiry" form still offers exactly the four manual sources (an existing test pins that), but editing an auto-created WhatsApp enquiry keeps its source instead of silently changing it. 53/53 tests. `tsc` clean; `next build --webpack` compiles, then stops at prerendering with no local backend (the known build gotcha). Turbopack refuses this worktree because `node_modules` is a symlink to `wg-frontend/node_modules`, outside the project root: an environment quirk of `_wt/frontend`, not a code issue.
 

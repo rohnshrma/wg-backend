@@ -6,7 +6,7 @@ import { getWhatsAppRuntime } from '../config/whatsapp';
 import { notifyAdmins } from '../utils/notifyAdmins';
 import { indianMobileFromWaId } from '../utils/doNotDisturb';
 import { applyTemplateWebhook } from './whatsappTemplateService';
-import { NOT_INTERESTED_BUTTON } from '../whatsapp/templateDefinitions';
+import { OPT_OUT_BUTTONS } from '../whatsapp/templateDefinitions';
 
 /**
  * Everything in a WhatsApp webhook is untrusted data typed by a stranger.
@@ -96,7 +96,7 @@ const OPT_OUT_CONTAINS = [
  * preference, not an opt-out), but any explicit stop request wins.
  */
 export const isOptOutMessage = (text: string, buttonText?: string): boolean => {
-  if (buttonText && normalise(buttonText) === normalise(NOT_INTERESTED_BUTTON)) return true;
+  if (buttonText && OPT_OUT_BUTTONS.some((b) => normalise(b) === normalise(buttonText))) return true;
   const t = normalise(text || '');
   if (!t) return false;
   if (OPT_OUT_EXACT.has(t)) return true;

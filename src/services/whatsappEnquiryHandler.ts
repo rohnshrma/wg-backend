@@ -3,7 +3,7 @@ import Student from '../models/Student';
 import WhatsAppContact from '../models/WhatsAppContact';
 import { getWhatsAppSettings } from '../models/WhatsAppSettings';
 import { phoneSuffixPattern } from '../utils/doNotDisturb';
-import { COURSE_CHOICE_BUTTONS, NOT_INTERESTED_BUTTON } from '../whatsapp/templateDefinitions';
+import { GET_DETAILS_BUTTON } from '../whatsapp/templateDefinitions';
 import { afterEnquiryCreated, createIntakeEnquiry, NOT_DECIDED } from './enquiryIntake';
 import { InboundWhatsAppMessage, onInboundWhatsApp } from './whatsappInbound';
 import { sendFreeformMessage } from './whatsappService';
@@ -11,7 +11,7 @@ import { sendFreeformMessage } from './whatsappService';
 /**
  * M2 behaviour for inbound WhatsApp messages (the AI agent replaces the
  * greeting in M3):
- *  - a course tapped on a template button / list row is saved on the enquiry;
+ *  - a course picked from the greeting's list is saved on the enquiry;
  *  - an unknown number that messages us becomes a `whatsapp` enquiry and
  *    gets an immediate reply with a course picker. That's a free-form message,
  *    allowed because they wrote first (inside the 24-hour window).
@@ -20,7 +20,9 @@ import { sendFreeformMessage } from './whatsappService';
  * stage) or an opted-out number.
  */
 
-const COURSE_OPTIONS = COURSE_CHOICE_BUTTONS.filter((c) => c !== NOT_INTERESTED_BUTTON);
+// Rows of the free-form course picker in the greeting (inside the 24-hour
+// window, so free to name courses; never in a template, see templateDefinitions).
+export const COURSE_OPTIONS = ['Data Analytics', 'Full Stack / MERN', 'Python', 'Excel / Power BI', 'AI / Other'];
 const UNDECIDED = new Set(['', NOT_DECIDED.toLowerCase(), 'other', 'not sure', 'free career counseling']);
 
 export const GREETING_TEXT =
@@ -32,19 +34,51 @@ const courseFromChoice = (text?: string): string | null => {
   return COURSE_OPTIONS.find((c) => c.toLowerCase() === t) || null;
 };
 
-const applyCourseChoice = async (enquiry: IEnquiry, choice: string) => {
-  if (!UNDECIDED.has(String(enquiry.course || '').trim().toLowerCase())) return;
-  await Enquiry.updateOne({ _id: enquiry._id }, { $set: { course: choice } });
+const isUndecided = (course?: string) => UNDECIDED.has(String(course || '').trim().toLowerCase());
+
+const coursePicker = (text: string) => ({
+  type: 'interactive',
+  interactive: {
+    type: 'list',
+    body: { text },
+    action: {
+      button: 'Choose a course',
+      sections: [{ title: 'Courses', rows: COURSE_OPTIONS.map((title, i) => ({ id: `course_${i}`, title })) }],
+    },
+  },
+});
+
+export const DETAILS_COURSE_QUESTION = 'Thanks! Which course would you like the details for?';
+export const counsellorWillReply = (course: string) =>
+  `Thanks! A Webigeeks counsellor will reply here with the ${course} details.`;
+
+/**
+ * A known enquirer replied (their owner is already notified). Until the M3
+ * agent takes over, "Get details" isn't left unanswered: we ask which course
+ * if we don't know it, otherwise confirm a counsellor will follow up. Free
+ * text is left to the counsellor. All inside the 24-hour window they just
+ * opened, so free-form is allowed.
+ */
+const handleKnownEnquirer = async (msg: InboundWhatsAppMessage, enquiry: IEnquiry) => {
+  const choice = courseFromChoice(msg.buttonText);
+  if (choice) {
+    const applied = isUndecided(enquiry.course);
+    if (applied) await Enquiry.updateOne({ _id: enquiry._id }, { $set: { course: choice } });
+    await sendFreeformMessage(msg.waId, { type: 'text', text: { body: counsellorWillReply(applied ? choice : enquiry.course) } }, { enquiryId: enquiry._id });
+    return;
+  }
+  if (msg.buttonText && msg.buttonText.trim().toLowerCase() === GET_DETAILS_BUTTON.toLowerCase()) {
+    const reply = isUndecided(enquiry.course)
+      ? coursePicker(DETAILS_COURSE_QUESTION)
+      : { type: 'text', text: { body: counsellorWillReply(enquiry.course) } };
+    await sendFreeformMessage(msg.waId, reply, { enquiryId: enquiry._id });
+  }
 };
 
 export const handleInboundForEnquiries = async (msg: InboundWhatsAppMessage): Promise<void> => {
   if (msg.optedOut) return;
 
-  if (msg.enquiry) {
-    const choice = courseFromChoice(msg.buttonText);
-    if (choice) await applyCourseChoice(msg.enquiry, choice);
-    return; // known enquirer: their owner was already notified
-  }
+  if (msg.enquiry) return handleKnownEnquirer(msg, msg.enquiry);
 
   const pattern = phoneSuffixPattern(msg.mobile);
   if (pattern && (await Student.exists({ studentContactNumber: { $regex: pattern } }))) return;
@@ -73,21 +107,7 @@ export const handleInboundForEnquiries = async (msg: InboundWhatsAppMessage): Pr
   }
 
   const queuedAt = new Date();
-  const sent = await sendFreeformMessage(
-    msg.waId,
-    {
-      type: 'interactive',
-      interactive: {
-        type: 'list',
-        body: { text: GREETING_TEXT },
-        action: {
-          button: 'Choose a course',
-          sections: [{ title: 'Courses', rows: COURSE_OPTIONS.map((title, i) => ({ id: `course_${i}`, title })) }],
-        },
-      },
-    },
-    { enquiryId: result.enquiry._id }
-  );
+  const sent = await sendFreeformMessage(msg.waId, coursePicker(GREETING_TEXT), { enquiryId: result.enquiry._id });
   await Enquiry.updateOne(
     { _id: result.enquiry._id },
     {

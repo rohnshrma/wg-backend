@@ -2,17 +2,19 @@
 
 ## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
 
-Built in the `_wt/backend` + `_wt/frontend` worktrees, committed locally, **not pushed** (pushes to `main` need Rohan's explicit OK):
+Built in the `_wt/backend` + `_wt/frontend` worktrees. M1 and M2 **pushed as PRs, not merged** (2026-12-02); Rohan reviews and merges. Every push to `main` needs his explicit OK:
 - **M1 foundation**: `feat/whatsapp-m1-foundation` (backend). Runbook: `docs/WHATSAPP_SETUP.md`.
 - **M2 lead capture**: `feat/whatsapp-m2-lead-capture` (backend, stacked on M1; frontend off `origin/main`). Runbook: `docs/LEAD_CAPTURE_SETUP.md`.
 
 See `ROADMAP.md` "WhatsApp + AI admissions desk — M1" / "— M2".
 
 **Waiting on Rohan (blocks real-world verification):**
-- [ ] OK to push and open PR #1 (M1), then PR #2 (M2, backend + frontend)
+- [x] OK to push: PR #1 (M1) and PR #2 (M2, backend + frontend) opened 2026-12-02
+- [ ] Review + merge PR #1, then PR #2 (backend PR #2 is based on the M1 branch; retarget it to `main` if GitHub doesn't after #1 merges)
+- [x] `enquiry_received`, `enquiry_received_course`, `enquiry_followup` approved (Utility, `en`, made by hand in WhatsApp Manager); code matches them
 - [ ] Meta: developer app → `WHATSAPP_APP_SECRET`; system user token → `WHATSAPP_ACCESS_TOKEN`; IDs + `WHATSAPP_VERIFY_TOKEN` in Render (WHATSAPP_SETUP Steps 1–3)
 - [ ] Number verify + register with PIN (Step 5); display name "Webigeeks" approved
-- [ ] Webhook + fields (Step 6), payment method (Step 7), `submit-templates` (Step 8). This now includes `staff_new_enquiry_alert`
+- [ ] Webhook + fields (Step 6), payment method (Step 7), then `submit-templates website_enquiry_generic staff_new_enquiry_alert` and `sync-templates` (Step 8)
 - [ ] `SMS_FORWARDER_TOKEN` in Render + forwarder app rule + `justdial-senders <ID>` (LEAD_CAPTURE_SETUP A1–A4)
 - [ ] Gmail API: Cloud project, consent screen **published to production**, OAuth client, refresh token → `GMAIL_*` in Render (B1–B4)
 

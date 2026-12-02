@@ -4,7 +4,7 @@ import InboundLead, { IInboundLead } from '../models/InboundLead';
 import { getWhatsAppSettings } from '../models/WhatsAppSettings';
 import { notifyAdmins } from '../utils/notifyAdmins';
 import * as parsers from '../justdial/parsers';
-import { afterEnquiryCreated, courseForJustdialCategory, createIntakeEnquiry, sendStaffAlert } from './enquiryIntake';
+import { afterEnquiryCreated, courseForJustdialCategory, createIntakeEnquiry, formatEnquiryDateTime, sendStaffAlert } from './enquiryIntake';
 
 /**
  * Justdial delivers each lead twice, on two channels:
@@ -251,7 +251,12 @@ export const alertMissingSms = async (): Promise<number> => {
       `${p.name || 'A Justdial enquirer'}${p.category ? ` (${p.category})` : ''} emailed ${Math.round((now - email.receivedAt.getTime()) / 60000)} min ago but no SMS with their number arrived. Is the forwarder phone on? Call them from the Justdial app meanwhile.`,
       '/admin/crm/pipeline'
     );
-    await sendStaffAlert([p.name || 'Justdial enquirer', p.category || 'unknown course', 'Justdial email only', 'not received: check forwarder phone']).catch(
+    await sendStaffAlert([
+      p.name || 'Justdial enquirer',
+      'mobile not received (check the forwarder phone)',
+      p.category || 'unknown',
+      `via Justdial email only, ${formatEnquiryDateTime(email.receivedAt)}`,
+    ]).catch(
       (error) => console.error('[justdial] missing-SMS staff alert failed:', error)
     );
     await InboundLead.updateOne({ _id: email._id }, { $set: { missingSmsAlertedAt: new Date() } });

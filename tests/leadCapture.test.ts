@@ -16,9 +16,13 @@ import WhatsAppSettings, { DEFAULT_JUSTDIAL_CATEGORY_MAP } from '../src/models/W
 import transporter from '../src/config/email';
 import * as parsers from '../src/justdial/parsers';
 import { seedTemplates } from '../src/services/whatsappTemplateService';
+import { TEMPLATE_DEFINITIONS } from '../src/whatsapp/templateDefinitions';
+import { counsellorWillReply, DETAILS_COURSE_QUESTION } from '../src/services/whatsappEnquiryHandler';
 import {
   chooseFirstTemplate,
   displayName,
+  formatEnquiryDate,
+  formatEnquiryDateTime,
   sendFirstContact,
   sweepFirstContacts,
 } from '../src/services/enquiryIntake';
@@ -115,8 +119,10 @@ const postWhatsApp = (message: Record<string, unknown>, from = WA, name = 'Priya
 
 describe('first-template choice', () => {
   const settings = { justdialCategoryMap: DEFAULT_JUSTDIAL_CATEGORY_MAP };
-  const jd = (category?: string) =>
-    chooseFirstTemplate({ name: 'RAHUL SHARMA', course: 'Not decided', source: 'justdial', sourceDetails: { justdialCategory: category } } as any, settings);
+  // 2 Dec 2026, 21:30 IST
+  const NOW = new Date('2026-12-02T16:00:00Z');
+  const jd = (category?: string, course = 'Not decided') =>
+    chooseFirstTemplate({ name: 'RAHUL SHARMA', course, source: 'justdial', sourceDetails: { justdialCategory: category } } as any, settings, NOW);
 
   it.each([
     ['Data Analysis Training Centres', 'Data Analytics'],
@@ -124,22 +130,46 @@ describe('first-template choice', () => {
     ['Artificial Intelligence Training Centres', 'AI'],
     ['Computer Coding Classes', 'Python / MERN'],
     ['  data analysis training centres ', 'Data Analytics'],
-  ])('Justdial "%s" → specific template for %s', (category, course) => {
-    expect(jd(category)).toEqual({ templateName: 'course_enquiry_specific', params: ['Rahul Sharma', course] });
+  ])('Justdial "%s" → enquiry_received_course for %s', (category, course) => {
+    expect(jd(category)).toEqual({ templateName: 'enquiry_received_course', params: ['Rahul Sharma', course, '2 Dec 2026'] });
   });
 
-  it('a generic Justdial category gets the generic template naming the category', () => {
-    expect(jd('Computer Training Institutes')).toEqual({
-      templateName: 'course_enquiry_generic',
-      params: ['Rahul Sharma', 'Computer Training Institutes'],
-    });
+  it('a generic Justdial category (course unknown) → enquiry_received [name, date]', () => {
+    expect(jd('Computer Training Institutes')).toEqual({ templateName: 'enquiry_received', params: ['Rahul Sharma', '2 Dec 2026'] });
+    expect(jd(undefined)).toEqual({ templateName: 'enquiry_received', params: ['Rahul Sharma', '2 Dec 2026'] });
   });
 
-  it('website: a named course → specific; "Other"/"Free Career Counseling" → website generic', () => {
-    const web = (course: string) => chooseFirstTemplate({ name: 'Asha', course, source: 'website' } as any, settings);
-    expect(web('Data Analytics with Python')).toEqual({ templateName: 'course_enquiry_specific', params: ['Asha', 'Data Analytics with Python'] });
-    expect(web('Other')!.templateName).toBe('website_enquiry_generic');
-    expect(web('Free Career Counseling')!.templateName).toBe('website_enquiry_generic');
+  it('a course named in the Justdial SMS counts as known', () => {
+    expect(jd('Computer Training Institutes', 'Tally')).toEqual({ templateName: 'enquiry_received_course', params: ['Rahul Sharma', 'Tally', '2 Dec 2026'] });
+  });
+
+  it("uses Justdial's search time for the date when we have it", () => {
+    const t = chooseFirstTemplate(
+      { name: 'Rahul', course: 'Not decided', source: 'justdial', sourceDetails: { searchedAt: new Date('2026-11-30T20:00:00Z') } } as any,
+      settings,
+      NOW
+    );
+    expect(t!.params).toEqual(['Rahul', '1 Dec 2026']); // 1:30 am IST on 1 Dec
+  });
+
+  it('website → website_enquiry_generic [name, date], whatever the course', () => {
+    const web = (course: string) => chooseFirstTemplate({ name: 'Asha', course, source: 'website' } as any, settings, NOW);
+    expect(web('Data Analytics with Python')).toEqual({ templateName: 'website_enquiry_generic', params: ['Asha', '2 Dec 2026'] });
+    expect(web('Other')).toEqual({ templateName: 'website_enquiry_generic', params: ['Asha', '2 Dec 2026'] });
+  });
+
+  it('param counts match the approved template variables exactly', () => {
+    const vars = (name: string) => new Set(TEMPLATE_DEFINITIONS.find((d) => d.name === name)!.body.match(/\{\{\d+\}\}/g)).size;
+    for (const t of [jd('Data Analysis Training Centres'), jd('Other'), chooseFirstTemplate({ name: 'A', course: 'x', source: 'website' } as any, settings)]) {
+      expect(t!.params).toHaveLength(vars(t!.templateName));
+      for (const d of TEMPLATE_DEFINITIONS) expect(d.bodyExample).toHaveLength(vars(d.name));
+    }
+  });
+
+  it('formats dates in India time, with fixed month names', () => {
+    expect(formatEnquiryDate(new Date('2026-09-05T19:00:00Z'))).toBe('6 Sep 2026');
+    expect(formatEnquiryDateTime(new Date('2026-12-02T14:12:00Z'))).toBe('2 Dec 2026 7:42 pm');
+    expect(formatEnquiryDateTime(new Date('2026-12-02T18:35:00Z'))).toBe('3 Dec 2026 12:05 am');
   });
 
   it('WhatsApp-initiated and staff-typed enquiries get no template', () => {
@@ -178,7 +208,7 @@ describe('matching helpers', () => {
 describe('website enquiry → first WhatsApp template', () => {
   const lead = { name: 'Asha Verma', phone: `+91 ${MOBILE}`, email: 'asha@example.com', courseInterested: 'Data Analytics with Python', source: 'popup' };
 
-  it('sends the specific template and the staff alert well within 60 seconds', async () => {
+  it('sends the website template and the staff alert well within 60 seconds', async () => {
     const started = Date.now();
     expect((await request(app).post('/api/leads').send(lead)).status).toBe(201);
     const enquiry = await waitFor(() => Enquiry.findOne({ mobile: MOBILE, 'firstContact.status': 'sent' }));
@@ -186,8 +216,8 @@ describe('website enquiry → first WhatsApp template', () => {
 
     expect(enquiry.source).toBe('website');
     expect(templateSendsTo(WA)).toHaveLength(1);
-    expect(templateSendsTo(WA)[0].template.name).toBe('course_enquiry_specific');
-    expect(templateSendsTo(WA)[0].template.components[0].parameters.map((p: any) => p.text)).toEqual(['Asha Verma', 'Data Analytics with Python']);
+    expect(templateSendsTo(WA)[0].template.name).toBe('website_enquiry_generic');
+    expect(templateSendsTo(WA)[0].template.components[0].parameters.map((p: any) => p.text)).toEqual(['Asha Verma', formatEnquiryDate(new Date())]);
     expect(enquiry.firstContact!.messageId).toMatch(/^wamid\./);
 
     await waitFor(async () => templateSendsTo(STAFF).length === 1);
@@ -241,8 +271,8 @@ describe('first-contact delivery guarantees', () => {
       createdBy: new (require('mongoose').Types.ObjectId)(),
       firstContact: {
         status: 'pending',
-        templateName: 'course_enquiry_specific',
-        params: ['Asha', 'SQL'],
+        templateName: 'website_enquiry_generic',
+        params: ['Asha', '2 Dec 2026'],
         queuedAt: new Date(Date.now() - minutesAgo * 60_000),
         attempts: 0,
       },
@@ -320,14 +350,14 @@ describe('POST /api/inbound/sms', () => {
     expect(enquiry).toMatchObject({ name: 'Rahul Sharma', course: 'Data Analytics', source: 'justdial', stage: 'new_enquiry' });
     expect(enquiry!.sourceDetails).toMatchObject({ leadChannel: 'sms', justdialCategory: 'Data Analysis Training Centres' });
     expect(enquiry!.firstContact!.status).toBe('sent');
-    expect(templateSendsTo(WA)[0].template).toMatchObject({ name: 'course_enquiry_specific' });
+    expect(templateSendsTo(WA)[0].template).toMatchObject({ name: 'enquiry_received_course' });
     expect(String((await InboundLead.findOne())!.enquiryId)).toBe(String(enquiry!._id));
   });
 
-  it('a generic-category SMS gets the generic template', async () => {
+  it('a generic-category SMS gets enquiry_received', async () => {
     parsedSms({ category: 'Computer Training Institutes' });
     await postSms({ from: 'VM-JUSTDL', message: 'raw' });
-    expect(templateSendsTo(WA)[0].template.name).toBe('course_enquiry_generic');
+    expect(templateSendsTo(WA)[0].template.name).toBe('enquiry_received');
     expect((await Enquiry.findOne())!.course).toBe('Not decided');
   });
 
@@ -381,7 +411,10 @@ describe('Justdial email + SMS merge', () => {
     expect(await alertMissingSms()).toBe(1);
     expect(await alertMissingSms()).toBe(0);
     expect(await Notification.countDocuments({ title: /SMS missing/ })).toBe(1);
-    expect(templateSendsTo(STAFF).map((d) => d.template.components[0].parameters[2].text)).toEqual(['Justdial email only']);
+    const [alert] = templateSendsTo(STAFF).map((d) => d.template.components[0].parameters.map((p: any) => p.text));
+    expect(alert).toHaveLength(4);
+    expect(alert[1]).toMatch(/forwarder phone/);
+    expect(alert[3]).toMatch(/^via Justdial email only, \d+ \w{3} \d{4} \d+:\d\d [ap]m$/);
   });
 
   it('an email less than 30 minutes old is not alerted yet', async () => {
@@ -444,6 +477,7 @@ describe('Gmail watcher', () => {
 
 describe('someone messages our WhatsApp number first', () => {
   const interactiveSends = () => whatsappCalls().filter(([, d]) => d?.type === 'interactive').map(([, d]) => d);
+  const textSends = () => whatsappCalls().filter(([, d]) => d?.type === 'text').map(([, d]) => d.text.body);
 
   it('creates a whatsapp enquiry and replies at once with a course picker', async () => {
     const res = await postWhatsApp({ id: 'wamid.in-1', type: 'text', text: { body: 'Hi, I want to know about your courses' } });
@@ -475,11 +509,47 @@ describe('someone messages our WhatsApp number first', () => {
     expect((await Enquiry.findOne())!.course).toBe('Data Analytics');
   });
 
-  it('a course tap on a template button sets the course on a Justdial enquiry with none', async () => {
+  it('"Get details" on the first template: unknown course → course picker, then the pick is saved and acknowledged', async () => {
     parsedSms({ category: 'Computer Training Institutes' });
     await ingestJustdialSms({ sender: 'VM-JUSTDL', text: 'raw' });
-    await postWhatsApp({ id: 'wamid.btn', type: 'button', button: { text: 'Python', payload: 'Python' } });
+    expect(templateSendsTo(WA)[0].template.name).toBe('enquiry_received');
+
+    await postWhatsApp({ id: 'wamid.btn', type: 'button', button: { text: 'Get details', payload: 'Get details' } });
+    const [picker] = interactiveSends();
+    expect(picker.interactive.body.text).toBe(DETAILS_COURSE_QUESTION);
+    expect(picker.interactive.action.sections[0].rows).toHaveLength(5);
+
+    await postWhatsApp({ id: 'wamid.pick', type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: 'course_2', title: 'Python' } } });
     expect((await Enquiry.findOne())!.course).toBe('Python');
+    expect(textSends().at(-1)).toBe(counsellorWillReply('Python'));
+    expect(await Enquiry.countDocuments()).toBe(1);
+  });
+
+  it('"Get details" when the course is known → a counsellor-will-reply note naming it', async () => {
+    parsedSms();
+    await ingestJustdialSms({ sender: 'VM-JUSTDL', text: 'raw' });
+    expect(templateSendsTo(WA)[0].template.name).toBe('enquiry_received_course');
+    await postWhatsApp({ id: 'wamid.btn', type: 'button', button: { text: 'Get details', payload: 'Get details' } });
+    expect(interactiveSends()).toHaveLength(0);
+    expect(textSends()).toEqual([counsellorWillReply('Data Analytics')]);
+  });
+
+  it('a free-text reply from a known enquirer is left to the counsellor (no automatic reply)', async () => {
+    parsedSms();
+    await ingestJustdialSms({ sender: 'VM-JUSTDL', text: 'raw' });
+    const before = whatsappCalls().length;
+    await postWhatsApp({ id: 'wamid.txt', type: 'text', text: { body: 'what are the fees?' } });
+    expect(whatsappCalls()).toHaveLength(before);
+    expect(await Notification.countDocuments({ title: /WhatsApp/ })).toBeGreaterThan(0);
+  });
+
+  it('"Stop messages" sets DND and nothing is sent back', async () => {
+    parsedSms();
+    await ingestJustdialSms({ sender: 'VM-JUSTDL', text: 'raw' });
+    const before = whatsappCalls().length;
+    await postWhatsApp({ id: 'wamid.stop', type: 'button', button: { text: 'Stop messages', payload: 'Stop messages' } });
+    expect((await Enquiry.findOne())!.doNotDisturb).toBe(true);
+    expect(whatsappCalls()).toHaveLength(before);
   });
 
   it('an existing student messaging us does not become an enquiry', async () => {

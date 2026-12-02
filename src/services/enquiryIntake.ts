@@ -21,10 +21,28 @@ const SOURCE_LABELS: Record<EnquirySource, string> = {
   whatsapp: 'WhatsApp',
 };
 
-// Website "course" values that don't name a course.
-const NON_COURSE_VALUES = new Set(['', 'other', 'not sure', 'not decided', 'free career counseling', 'free career counselling']);
-
 export const NOT_DECIDED = 'Not decided';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+/**
+ * "2 Dec 2026", in India time. Built by hand rather than with
+ * Intl/toLocaleDateString, whose short months vary by ICU version
+ * ("Sep" vs "Sept") and would make template text inconsistent.
+ */
+export const formatEnquiryDate = (date: Date): string => {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  return `${ist.getUTCDate()} ${MONTHS[ist.getUTCMonth()]} ${ist.getUTCFullYear()}`;
+};
+
+/** "2 Dec 2026 7:42 pm", in India time. */
+export const formatEnquiryDateTime = (date: Date): string => {
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  const h = ist.getUTCHours();
+  const m = String(ist.getUTCMinutes()).padStart(2, '0');
+  return `${formatEnquiryDate(date)} ${h % 12 || 12}:${m} ${h < 12 ? 'am' : 'pm'}`;
+};
 
 export const sanitizeMobile = (phone: string): string | null => {
   const digits = String(phone || '').replace(/\D/g, '').slice(-10);
@@ -52,28 +70,31 @@ export const courseForJustdialCategory = (
 };
 
 /**
- * Which approved template opens the conversation, and its parameters.
- * null = no template (WhatsApp-initiated chats are already inside the
- * 24-hour window and get a free-form reply instead).
+ * Which approved template opens the conversation, and its parameters
+ * (they must match the approved template's variables exactly, see
+ * whatsapp/templateDefinitions.ts):
+ *  - Justdial, course known (mapped category, or a course in the SMS)
+ *    → enquiry_received_course [name, course, date]
+ *  - Justdial, course unknown → enquiry_received [name, date]
+ *  - website → website_enquiry_generic [name, date]
+ *  - otherwise null: WhatsApp-initiated chats are already inside the
+ *    24-hour window and get a free-form reply instead.
+ * The date is when they enquired (Justdial's search time if we have it).
  */
 export const chooseFirstTemplate = (
   enquiry: Pick<IEnquiry, 'name' | 'course' | 'source' | 'sourceDetails'>,
-  settings: Pick<IWhatsAppSettings, 'justdialCategoryMap'>
+  settings: Pick<IWhatsAppSettings, 'justdialCategoryMap'>,
+  now: Date = new Date()
 ): { templateName: string; params: string[] } | null => {
   const name = displayName(enquiry.name);
+  const date = formatEnquiryDate(enquiry.sourceDetails?.searchedAt || now);
   if (enquiry.source === 'justdial') {
-    const category = enquiry.sourceDetails?.justdialCategory;
-    const mapped = courseForJustdialCategory(category, settings.justdialCategoryMap);
-    const course = mapped || (enquiry.course !== NOT_DECIDED ? enquiry.course : null);
-    if (course) return { templateName: 'course_enquiry_specific', params: [name, course] };
-    return { templateName: 'course_enquiry_generic', params: [name, category || 'a computer course'] };
+    const mapped = courseForJustdialCategory(enquiry.sourceDetails?.justdialCategory, settings.justdialCategoryMap);
+    const course = mapped || (enquiry.course && enquiry.course !== NOT_DECIDED ? enquiry.course : null);
+    if (course) return { templateName: 'enquiry_received_course', params: [name, course, date] };
+    return { templateName: 'enquiry_received', params: [name, date] };
   }
-  if (enquiry.source === 'website') {
-    if (NON_COURSE_VALUES.has(String(enquiry.course || '').trim().toLowerCase()) || enquiry.course === NOT_DECIDED) {
-      return { templateName: 'website_enquiry_generic', params: [name] };
-    }
-    return { templateName: 'course_enquiry_specific', params: [name, enquiry.course] };
-  }
+  if (enquiry.source === 'website') return { templateName: 'website_enquiry_generic', params: [name, date] };
   return null;
 };
 
@@ -179,7 +200,10 @@ export const sendFirstContact = async (enquiryId: unknown): Promise<void> => {
   }
 };
 
-/** Staff WhatsApp alert, by template, to every configured alert number. */
+/**
+ * Staff WhatsApp alert, by template, to every configured alert number.
+ * Params: [name, mobile, course, "via <channel>, <date time>"].
+ */
 export const sendStaffAlert = async (params: [string, string, string, string]): Promise<void> => {
   const runtime = await getWhatsAppRuntime();
   await Promise.all(
@@ -200,7 +224,12 @@ export const afterEnquiryCreated = async (
   opts: { notifyAdminsInApp?: boolean } = {}
 ): Promise<void> => {
   const tasks: Promise<unknown>[] = [
-    sendStaffAlert([enquiry.name, enquiry.course, SOURCE_LABELS[enquiry.source], enquiry.mobile]),
+    sendStaffAlert([
+      enquiry.name,
+      enquiry.mobile,
+      enquiry.course,
+      `via ${SOURCE_LABELS[enquiry.source]}, ${formatEnquiryDateTime(enquiry.createdAt || new Date())}`,
+    ]),
   ];
   if (opts.notifyAdminsInApp !== false) {
     tasks.push(

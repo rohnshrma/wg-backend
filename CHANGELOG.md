@@ -16,7 +16,11 @@ Notable changes to the backend. Full context and rationale for each entry lives 
 - **Changed**: an inbound WhatsApp message now always notifies the enquiry owner (or admins), except on opt-out.
 - New: `Enquiry.sourceDetails`, `Enquiry.firstContact`; `WhatsAppSettings.autoFirstContact`, `justdialSmsSenders`, `justdialCategoryMap`; `IntegrationState` (last-run health); admin `GET /api/inbound/leads`, `GET /api/inbound/status`; setup-script command `justdial-senders`; jobs: first-contact sweeper (1m), Gmail (2m), missing SMS (5m).
 - New optional env: `SMS_FORWARDER_TOKEN`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`. When unset, the server still boots and that path is idle or answers 503.
-- Tests: `tests/leadCapture.test.ts` (54). 234/234 total. Setup guide: `docs/LEAD_CAPTURE_SETUP.md`.
+- **Templates aligned to the ones approved in WhatsApp Manager** (Utility, `en`): `enquiry_received` [name, date], `enquiry_received_course` [name, course, date], `enquiry_followup` [name, date], each with "Get details" / "Stop messages". `website_enquiry_generic` is redefined in the same style ("via our website") and `staff_new_enquiry_alert` as "New enquiry: {{1}}, {{2}}, course {{3}}, received {{4}}. Open the CRM to respond." The old `course_enquiry_*` and day 1/3/7 definitions are removed (follow-ups are held until M3). A test pins the approved bodies word for word, and another checks that every send's parameter count matches its template.
+- First template: Justdial with a known course → `enquiry_received_course`, otherwise `enquiry_received`; website → `website_enquiry_generic`. The enquiry date is in IST, as "2 Dec 2026".
+- "Stop messages" is an opt-out button. "Get details" gets a course picker (course unknown) or a "counsellor will reply with the … details" note, until M3's assistant takes over.
+- `submit-templates [names…]` syncs with Meta first, so templates already at Meta are never resubmitted. `sync-templates` seeds first.
+- Tests: `tests/leadCapture.test.ts` (61), `tests/whatsapp.test.ts` (41). 244/244 total. Setup guides: `docs/LEAD_CAPTURE_SETUP.md`, `docs/WHATSAPP_SETUP.md` Step 8.
 
 ## 2026-12-01 — WhatsApp admissions desk, M1 (foundation)
 

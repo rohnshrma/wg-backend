@@ -113,13 +113,17 @@ I'll write the parsers against exactly these, with one test per sample.
 
   | Enquiry | First message |
   |---|---|
-  | Justdial category in the course map | `course_enquiry_specific` (Data Analytics, Excel / Power BI, AI, Python / MERN) |
-  | Other Justdial categories | `course_enquiry_generic`, naming the category |
-  | Website, with a course | `course_enquiry_specific` |
-  | Website, with "Other" / "Free Career Counseling" | `website_enquiry_generic` |
+  | Justdial, category in the course map (Data Analytics, Excel / Power BI, AI, Python / MERN), or a course named in the SMS | `enquiry_received_course` (name, course, enquiry date) |
+  | Justdial, course unknown | `enquiry_received` (name, enquiry date) |
+  | Website | `website_enquiry_generic` (name, enquiry date) |
   | WhatsApp-initiated | free-form greeting with a course picker (allowed, because they wrote first) |
 
-  The course map is editable (`justdialCategoryMap` in WhatsApp settings).
+  The course map is editable (`justdialCategoryMap` in WhatsApp settings). The date is when they enquired, in India time ("2 Dec 2026"): Justdial's search time when the email gave it, otherwise when the enquiry arrived.
+- **When they reply** (until the M3 assistant takes over):
+  - **"Get details"**, course unknown: a free-form course picker. Their pick is saved on the enquiry and acknowledged ("A Webigeeks counsellor will reply here with the … details").
+  - **"Get details"**, course known: that acknowledgement straight away.
+  - **"Stop messages"**: Do Not Disturb, nothing more is sent.
+  - **Anything typed**: no automatic reply; the enquiry's owner gets an in-app notification and answers within the 24-hour window.
 - **Not auto-messaged:**
   - enquiries staff type in by hand
   - repeat enquiries from someone already in the pipeline

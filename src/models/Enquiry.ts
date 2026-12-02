@@ -70,6 +70,18 @@ export interface IEnquiry extends Document {
     attempts: number;
     reason?: string;
   };
+  // WhatsApp conversation state, for the staff chat view. `unread` counts
+  // inbound messages since staff last opened the chat. `humanTakeover`
+  // means a person is handling the chat: automatic replies (the M2
+  // "Get details" helper now, the M3 AI assistant later) stay quiet.
+  whatsapp?: {
+    unread: number;
+    lastMessageAt?: Date;
+    lastMessagePreview?: string;
+    lastMessageDirection?: 'inbound' | 'outbound';
+    lastReadAt?: Date;
+    humanTakeover?: { active: boolean; by?: mongoose.Types.ObjectId; at?: Date };
+  };
   owner: mongoose.Types.ObjectId;
   createdBy: mongoose.Types.ObjectId;
   createdAt: Date;
@@ -161,6 +173,18 @@ const enquirySchema = new Schema<IEnquiry>(
       attempts: { type: Number, default: 0 },
       reason: { type: String, maxlength: 500 },
     },
+    whatsapp: {
+      unread: { type: Number, default: 0 },
+      lastMessageAt: Date,
+      lastMessagePreview: { type: String, maxlength: 200 },
+      lastMessageDirection: { type: String, enum: ['inbound', 'outbound'] },
+      lastReadAt: Date,
+      humanTakeover: {
+        active: { type: Boolean, default: false },
+        by: { type: Schema.Types.ObjectId, ref: 'User' },
+        at: Date,
+      },
+    },
     owner: {
       type: Schema.Types.ObjectId,
       ref: 'User',
@@ -178,6 +202,7 @@ const enquirySchema = new Schema<IEnquiry>(
 enquirySchema.index({ stage: 1, updatedAt: -1 });
 enquirySchema.index({ owner: 1, stage: 1 });
 enquirySchema.index({ mobile: 1 });
+enquirySchema.index({ 'whatsapp.lastMessageAt': -1 });
 enquirySchema.index({ source: 1 });
 enquirySchema.index({ enquiryDate: -1 });
 enquirySchema.index({ createdAt: -1 });

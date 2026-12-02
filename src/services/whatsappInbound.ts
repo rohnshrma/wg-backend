@@ -7,6 +7,8 @@ import { notifyAdmins } from '../utils/notifyAdmins';
 import { indianMobileFromWaId } from '../utils/doNotDisturb';
 import { applyTemplateWebhook } from './whatsappTemplateService';
 import { OPT_OUT_BUTTONS } from '../whatsapp/templateDefinitions';
+import { recordChatActivity } from './whatsappChatState';
+import User from '../models/User';
 
 /**
  * Everything in a WhatsApp webhook is untrusted data typed by a stranger.
@@ -216,7 +218,9 @@ const handleInboundMessage = async (msg: any, profileName: string | undefined, b
       const title = 'New WhatsApp message 💬';
       const body = `${enquiry?.name || profileName || `…${waId.slice(-4)}`}: ${preview}`;
       if (enquiry) {
-        await Notification.create({ recipientId: enquiry.owner, title, message: body, type: 'general', link: '/admin/crm/pipeline' });
+        const owner = await User.findById(enquiry.owner).select('role');
+        const base = owner?.role === 'counsellor' ? '/counsellor/whatsapp' : '/admin/crm/whatsapp';
+        await Notification.create({ recipientId: enquiry.owner, title, message: body, type: 'general', link: `${base}?id=${enquiry._id}` });
       } else {
         await notifyAdmins(title, body, '/admin/crm/pipeline');
       }
@@ -224,6 +228,15 @@ const handleInboundMessage = async (msg: any, profileName: string | undefined, b
 
     for (const handler of inboundHandlers) {
       await handler({ log, waId, mobile, profileName, text, messageType: msg.type, buttonText, enquiry, optedOut });
+    }
+
+    // Chat view: link the message to its enquiry (a WhatsApp-initiated chat's
+    // first message arrives before the handler creates the enquiry) and
+    // count it as unread.
+    const linked = enquiry || (mobile ? await findEnquiryForMobile(mobile) : null);
+    if (linked) {
+      if (!enquiry) await MessageLog.updateOne({ _id: log._id }, { $set: { enquiryId: linked._id } });
+      await recordChatActivity(linked._id, 'inbound', text, sentAt);
     }
   } catch (error) {
     // Roll back the dedupe row so Meta's retry reprocesses this message

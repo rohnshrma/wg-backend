@@ -8,6 +8,18 @@ import {
   deleteEnquiry,
   getEnquiryStats,
 } from '../controllers/enquiry.controller';
+import {
+  getWhatsAppInbox,
+  getWhatsAppThread,
+  getWhatsAppUnread,
+  markWhatsAppRead,
+  replyOnWhatsApp,
+  replySchema,
+  sendWhatsAppTemplate,
+  setWhatsAppTakeover,
+  takeoverSchema,
+  templateSendSchema,
+} from '../controllers/whatsappChat.controller';
 import { protect, authorize } from '../middleware/auth.middleware';
 import validate from '../middleware/validate.middleware';
 import {
@@ -23,6 +35,10 @@ router.use(protect, authorize('admin', 'counsellor'));
 
 router.get('/stats', getEnquiryStats);
 
+// WhatsApp chat view (before '/:id' so these paths aren't read as IDs).
+router.get('/whatsapp-inbox', getWhatsAppInbox);
+router.get('/whatsapp-unread', getWhatsAppUnread);
+
 router
   .route('/')
   .get(getEnquiries)
@@ -35,5 +51,11 @@ router
   .delete(authorize('admin'), deleteEnquiry);
 
 router.patch('/:id/stage', validate(moveStageSchema), moveEnquiryStage);
+
+router.get('/:id/whatsapp', getWhatsAppThread);
+router.post('/:id/whatsapp/read', markWhatsAppRead);
+router.post('/:id/whatsapp/reply', validate(replySchema), replyOnWhatsApp);
+router.post('/:id/whatsapp/template', validate(templateSendSchema), sendWhatsAppTemplate);
+router.patch('/:id/whatsapp/takeover', validate(takeoverSchema), setWhatsAppTakeover);
 
 export default router;

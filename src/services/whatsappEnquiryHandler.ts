@@ -7,6 +7,7 @@ import { GET_DETAILS_BUTTON } from '../whatsapp/templateDefinitions';
 import { afterEnquiryCreated, createIntakeEnquiry, NOT_DECIDED } from './enquiryIntake';
 import { InboundWhatsAppMessage, onInboundWhatsApp } from './whatsappInbound';
 import { sendFreeformMessage } from './whatsappService';
+import { isHumanTakeover } from './whatsappChatState';
 
 /**
  * M2 behaviour for inbound WhatsApp messages (the AI agent replaces the
@@ -60,14 +61,17 @@ export const counsellorWillReply = (course: string) =>
  * opened, so free-form is allowed.
  */
 const handleKnownEnquirer = async (msg: InboundWhatsAppMessage, enquiry: IEnquiry) => {
+  // A person is handling this chat: never answer automatically over them.
+  // (A picked course is still saved, it's just data.)
+  const quiet = isHumanTakeover(enquiry);
   const choice = courseFromChoice(msg.buttonText);
   if (choice) {
     const applied = isUndecided(enquiry.course);
     if (applied) await Enquiry.updateOne({ _id: enquiry._id }, { $set: { course: choice } });
-    await sendFreeformMessage(msg.waId, { type: 'text', text: { body: counsellorWillReply(applied ? choice : enquiry.course) } }, { enquiryId: enquiry._id });
+    if (!quiet) await sendFreeformMessage(msg.waId, { type: 'text', text: { body: counsellorWillReply(applied ? choice : enquiry.course) } }, { enquiryId: enquiry._id });
     return;
   }
-  if (msg.buttonText && msg.buttonText.trim().toLowerCase() === GET_DETAILS_BUTTON.toLowerCase()) {
+  if (!quiet && msg.buttonText && msg.buttonText.trim().toLowerCase() === GET_DETAILS_BUTTON.toLowerCase()) {
     const reply = isUndecided(enquiry.course)
       ? coursePicker(DETAILS_COURSE_QUESTION)
       : { type: 'text', text: { body: counsellorWillReply(enquiry.course) } };

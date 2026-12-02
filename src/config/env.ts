@@ -61,6 +61,15 @@ const envSchema = z
       .regex(/^v\d+\.\d+$/, 'WHATSAPP_GRAPH_VERSION must look like v24.0')
       .default('v24.0'),
 
+    // Justdial lead capture. All optional: unset = that intake path answers
+    // 503 / stays idle, the server boots regardless.
+    // Shared secret the SMS-forwarder phone sends with every SMS it POSTs.
+    SMS_FORWARDER_TOKEN: z.string().default(''),
+    // Read-only Gmail API access to the inbox Justdial's instant emails land in.
+    GMAIL_CLIENT_ID: z.string().default(''),
+    GMAIL_CLIENT_SECRET: z.string().default(''),
+    GMAIL_REFRESH_TOKEN: z.string().default(''),
+
     // Google OAuth
     GOOGLE_CLIENT_ID: z.string().default(''),
     GOOGLE_CLIENT_SECRET: z.string().default(''),

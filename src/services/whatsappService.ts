@@ -296,18 +296,3 @@ export const sendLeadFollowUpWhatsApp = (
     to,
     `Hi ${name}! 👋\n\nThank you for your interest in *${courseName}* at WebiGeeks.\n\nWe'd love to help you get started! Here's what we offer:\n✅ 100% Practical Training\n✅ AI-Integrated Curriculum\n✅ Placement Assistance\n✅ Flexible Timings\n\n📞 Call us or reply to this message to book a FREE demo class!\n\n🔗 ${env.SITE_URL || "https://webigeeks.com"}/courses`
   );
-
-// 7. New lead notification (to admin)
-export const sendNewLeadWhatsAppToAdmin = (
-  name: string,
-  phone: string,
-  course: string,
-  source: string
-) => {
-  const adminPhone = env.ADMIN_WHATSAPP;
-  if (!adminPhone) return Promise.resolve(false);
-  return sendWhatsAppText(
-    adminPhone,
-    `🔔 *New Lead Received!*\n\n👤 Name: ${name}\n📞 Phone: ${phone}\n📚 Course: ${course}\n📍 Source: ${source}\n\nFollow up ASAP! 🚀`
-  );
-};

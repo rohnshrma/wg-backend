@@ -38,6 +38,29 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## WhatsApp + AI admissions desk — M2 lead capture (2026-12-02)
+
+**Branch:** `feat/whatsapp-m2-lead-capture`, stacked on M1 in both worktrees (`_wt/backend`, `_wt/frontend`). Committed locally, not pushed. PR #2 targets `main` after PR #1 merges.
+
+**What's automatic now vs. waiting on samples:**
+- **Fully automatic:** website enquiries and WhatsApp-initiated chats → Enquiry → first message within seconds, plus admin and staff alerts.
+- **Justdial: captured but not yet parsed.** The brief says never to guess the SMS/email format, so `src/justdial/parsers.ts` returns "parser pending" for everything. Every Justdial SMS/email is still stored raw (`InboundLead`), and admins get its text as an in-app notification. **Writing the two parsers against Rohan's samples is the only piece of M2 left.** Everything downstream (enquiry creation, category→template mapping, merge, missing-SMS alert) is built and tested by stubbing the parser's *output*. No test invents a Justdial input format.
+
+**Design decisions:**
+- **Email can't create an Enquiry** (`mobile` is required, and Justdial hides it in the email). So both channels land in `InboundLead`: the SMS creates the enquiry, the email enriches it. An email still waiting for its SMS after 30 minutes means the forwarder phone is probably off, so admins and staff are alerted once.
+- **First message: immediate, claimed atomically, never late.** Sent straight after creation. A 1-minute sweeper covers restarts and transient Meta errors (3 attempts). After 30 minutes it's marked `failed` instead of sent: a "first reply" hours later is worse than a human call, and admins were already alerted.
+- **Switched off / not configured / template not approved → `failed`, not retried.** Turning WhatsApp on later doesn't blast a backlog of stale first messages.
+- **Staff-typed enquiries are never auto-messaged** (consent is unclear). A "send intro" button can come in M4.
+- **Staff alert is a template.** The old free-form admin WhatsApp only arrived if that phone had messaged the business number in the last 24 hours, so in practice it almost never would have.
+- **Website lead double-notification avoided.** The lead controller already notifies admins in-app, so the website intake skips its own.
+- **WhatsApp-initiated greeting is free-form** (they wrote first, so we're inside the window) with a list picker of 5 courses. M3's AI replaces it.
+
+**Real bug caught by a test:** "last 10 digits" matching, used throughout for Indian numbers, is wrong for WhatsApp IDs, which are full international numbers. UK `447700900123` ends in `7700900123`, a valid-looking Indian mobile. A foreign sender would have been linked to, or turned into, an Indian enquiry, and later templates would have gone to a stranger at +91 77009 00123. Their STOP could also have DND'd the wrong person. Fixed with `indianMobileFromWaId` (`91` + 10 digits only). The send-side DND check keeps last-10 matching on purpose, because there an over-match only suppresses more. Regression test added.
+
+**Frontend:** `whatsapp` added to the CRM's sources and labels. The "add enquiry" form still offers exactly the four manual sources (an existing test pins that), but editing an auto-created WhatsApp enquiry keeps its source instead of silently changing it. 53/53 tests. `tsc` clean; `next build --webpack` compiles, then stops at prerendering with no local backend (the known build gotcha). Turbopack refuses this worktree because `node_modules` is a symlink to `wg-frontend/node_modules`, outside the project root: an environment quirk of `_wt/frontend`, not a code issue.
+
+**Testing:** backend 234/234 (54 new), `tsc`, eslint and build clean. Not verified against real Meta, Gmail or the forwarder: that needs credentials and the samples. See `docs/LEAD_CAPTURE_SETUP.md`.
+
 ## WhatsApp + AI admissions desk — M1 WhatsApp foundation (2026-12-01)
 
 **Goal of the whole initiative (M1–M5):** every enquiry (Justdial, website, or a WhatsApp message to us) gets a WhatsApp reply within 60 seconds, any hour. An AI assistant then finds the course, answers from course data and an FAQ base, and books a free demo; a person takes over for the demo, fees and closing. **Why:** about 27 Justdial leads a month, a third after 7pm, and most go cold because the reply comes late. The full brief, with hard rules, is in the session prompt. Rules that shape the code: only people who enquired are messaged; the first message is always an approved template; DND is absolute; inbound text is untrusted data; secrets live in Render only.

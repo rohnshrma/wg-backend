@@ -11,6 +11,10 @@ import passport from './config/passport';
 import errorHandler from './middleware/errorHandler';
 import { apiLimiter } from './middleware/rateLimiter';
 import routes from './routes';
+import { registerWhatsAppEnquiryHandler } from './services/whatsappEnquiryHandler';
+
+// Inbound WhatsApp → enquiry creation / course capture (see the service).
+registerWhatsAppEnquiryHandler();
 
 const app = express();
 

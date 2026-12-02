@@ -68,6 +68,17 @@ export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
     buttons: COURSE_CHOICE_BUTTONS,
   },
   {
+    // To staff, not enquirers. A template (not free-form) because staff
+    // phones are almost never inside a 24-hour window with our number.
+    name: 'staff_new_enquiry_alert',
+    language: 'en',
+    purpose: 'Alert to staff alert numbers when a new enquiry arrives, or a Justdial email has no matching SMS.',
+    category: 'UTILITY',
+    body: 'New enquiry alert: {{1}}, interested in {{2}}, came in via {{3}}. Mobile: {{4}}. Please follow up from the Webigeeks CRM.',
+    bodyExample: ['Rahul Sharma', 'Data Analytics', 'Justdial', '9812345678'],
+    buttons: [],
+  },
+  {
     name: 'enquiry_followup_day1',
     language: 'en',
     purpose: 'Follow-up 1 day after the first message, if there has been no reply.',

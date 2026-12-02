@@ -12,6 +12,7 @@
  *   node dist/scripts/whatsappSetup.js sync-templates
  *   node dist/scripts/whatsappSetup.js switch on|off
  *   node dist/scripts/whatsappSetup.js alert-numbers 918766367815[,91…]
+ *   node dist/scripts/whatsappSetup.js justdial-senders <SENDER-ID>[,…]
  *   node dist/scripts/whatsappSetup.js test-template <name> <your-number> [param1] [param2]
  *
  * Prints only Meta's responses and our status summary. Never prints the
@@ -31,7 +32,7 @@ import {
 } from '../services/whatsappAccountService';
 import { seedTemplates, submitTemplate, syncTemplates } from '../services/whatsappTemplateService';
 
-const USAGE = `Commands: status | request-code [SMS|VOICE] | verify-code <code> | register (PIN via WHATSAPP_PIN env) | subscribe-app | seed-templates | submit-templates | sync-templates | switch on|off | alert-numbers <n1,n2> | test-template <name> <to> [params…]`;
+const USAGE = `Commands: status | request-code [SMS|VOICE] | verify-code <code> | register (PIN via WHATSAPP_PIN env) | subscribe-app | seed-templates | submit-templates | sync-templates | switch on|off | alert-numbers <n1,n2> | justdial-senders <ID1,ID2> | test-template <name> <to> [params…]`;
 
 const print = (label: string, value: unknown) => console.log(`\n${label}\n${JSON.stringify(value, null, 2)}`);
 
@@ -109,6 +110,20 @@ const main = async () => {
       await getWhatsAppSettings();
       await WhatsAppSettings.updateOne({ key: 'default' }, { $set: { adminAlertNumbers: numbers } });
       console.log(`New-enquiry alerts will go to: ${numbers.join(', ')}`);
+      break;
+    }
+    case 'justdial-senders': {
+      // The sender ID shown on the forwarder phone for Justdial lead SMS.
+      const senders = String(arg || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!senders.length || senders.some((s) => !/^[A-Za-z0-9-]{3,40}$/.test(s))) {
+        throw new Error('Give the sender ID(s) exactly as shown on the phone, comma-separated, e.g. JD-JUSTDL');
+      }
+      await getWhatsAppSettings();
+      await WhatsAppSettings.updateOne({ key: 'default' }, { $set: { justdialSmsSenders: senders } });
+      console.log(`Justdial SMS accepted from: ${senders.join(', ')} (any "XX-" prefix is ignored when matching)`);
       break;
     }
     case 'test-template': {

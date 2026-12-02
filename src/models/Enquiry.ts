@@ -14,6 +14,8 @@ export const ENQUIRY_SOURCES = [
   'offline_marketing',
   'website',
   'google_maps',
+  // WhatsApp-initiated: the person messaged our WhatsApp number first.
+  'whatsapp',
 ] as const;
 
 export const WORKING_STATUSES = ['student', 'working', 'fresher', 'other'] as const;
@@ -48,6 +50,26 @@ export interface IEnquiry extends Document {
   doNotDisturb: boolean;
   doNotDisturbAt?: Date;
   doNotDisturbReason?: string;
+  // Where an automatically-captured enquiry came from (Justdial SMS/email,
+  // website form, WhatsApp chat). Empty for enquiries typed in by staff.
+  sourceDetails?: {
+    leadChannel?: 'sms' | 'email' | 'sms+email' | 'website' | 'whatsapp';
+    justdialCategory?: string;
+    area?: string;
+    searchedAt?: Date;
+  };
+  // The automatic first WhatsApp message. `pending` means it's queued; the
+  // send claims it atomically (pending -> sending) so it can't go out twice.
+  firstContact?: {
+    status: 'pending' | 'sending' | 'sent' | 'skipped' | 'failed';
+    templateName?: string;
+    params?: string[];
+    queuedAt?: Date;
+    sentAt?: Date;
+    messageId?: string;
+    attempts: number;
+    reason?: string;
+  };
   owner: mongoose.Types.ObjectId;
   createdBy: mongoose.Types.ObjectId;
   createdAt: Date;
@@ -123,6 +145,22 @@ const enquirySchema = new Schema<IEnquiry>(
     doNotDisturb: { type: Boolean, default: false },
     doNotDisturbAt: Date,
     doNotDisturbReason: { type: String, trim: true, maxlength: 300 },
+    sourceDetails: {
+      leadChannel: { type: String, enum: ['sms', 'email', 'sms+email', 'website', 'whatsapp'] },
+      justdialCategory: { type: String, trim: true, maxlength: 200 },
+      area: { type: String, trim: true, maxlength: 200 },
+      searchedAt: Date,
+    },
+    firstContact: {
+      status: { type: String, enum: ['pending', 'sending', 'sent', 'skipped', 'failed'] },
+      templateName: String,
+      params: [String],
+      queuedAt: Date,
+      sentAt: Date,
+      messageId: String,
+      attempts: { type: Number, default: 0 },
+      reason: { type: String, maxlength: 500 },
+    },
     owner: {
       type: Schema.Types.ObjectId,
       ref: 'User',
@@ -143,6 +181,8 @@ enquirySchema.index({ mobile: 1 });
 enquirySchema.index({ source: 1 });
 enquirySchema.index({ enquiryDate: -1 });
 enquirySchema.index({ createdAt: -1 });
+// The first-contact sweeper's query (pending/stuck sends).
+enquirySchema.index({ 'firstContact.status': 1, 'firstContact.queuedAt': 1 });
 // Powers the name/mobile/course search box. A text index ranks by relevance,
 // but partial-word matching ("rah" → "Rahul") is the common CRM expectation,
 // so the controller uses regex and this compound index just keeps the

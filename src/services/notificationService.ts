@@ -7,7 +7,6 @@ import {
   sendPaymentReceiptWhatsApp,
   sendInstallmentReminderWhatsApp,
   sendLeadFollowUpWhatsApp,
-  sendNewLeadWhatsAppToAdmin,
   sendWhatsAppText,
 } from "./whatsappService";
 import {
@@ -107,7 +106,8 @@ export const NotificationService = {
   async newLead(name: string, phone: string, email: string, course: string, source: string) {
     await Promise.allSettled([
       sendNewLeadNotification(name, phone, email, course, source),
-      sendNewLeadWhatsAppToAdmin(name, phone, course, source),
+      // The staff WhatsApp alert now goes from enquiryIntake as an approved
+      // template; the old free-form one only arrived inside a 24h window.
     ]);
   },
 

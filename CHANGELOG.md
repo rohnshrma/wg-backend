@@ -2,6 +2,22 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
+## 2026-12-02 — WhatsApp admissions desk, M2 (lead capture)
+
+- **New**: one intake path for automatically-captured enquiries (`services/enquiryIntake.ts`): duplicate guard, owner assignment, in-app alert, staff WhatsApp alert (new `staff_new_enquiry_alert` template), and the **first WhatsApp template, sent immediately**. It's claimed atomically (`firstContact.status` pending → sending), so it can never go out twice. A 1-minute sweeper retries transient failures for up to 30 minutes, then marks the send `failed` rather than messaging late.
+- **New**: first-template choice. A Justdial category in the course map → `course_enquiry_specific`; other categories → `course_enquiry_generic` naming the category; website with a course → specific; website "Other" / "Free Career Counseling" → `website_enquiry_generic`. The category → course map lives in `WhatsAppSettings.justdialCategoryMap`, seeded from the brief.
+- **New**: `POST /api/inbound/sms` for the SMS-forwarder phone. Shared-secret token (header, Bearer, or body field; **never** the query string), accepts only configured Justdial sender IDs, and drops every other SMS **without storing it**. Retries are deduped. Stores the raw text in the new `InboundLead` model.
+- **New**: Gmail watcher (`services/gmailWatcher.ts`, every 2 minutes). Uses the read-only Gmail REST API with an OAuth refresh token and no new dependency. Only requests `from:instantemail@justdial.com`, re-checks the `From` header, and never modifies the mailbox.
+- **New**: SMS + email merge on name (case, punctuation and truncation tolerant) within 30 minutes; the email enriches the enquiry (area, category, search time; `leadChannel: 'sms+email'`). A missing-SMS job (every 5 minutes) alerts admins and staff once when an email has had no SMS for 30 minutes (the forwarder phone may be off).
+- **New**: WhatsApp-initiated enquiries (new `whatsapp` source). An unknown Indian number that messages us becomes an enquiry and gets an immediate free-form greeting with a course picker (list message). A picked course, or a course button on a template, is saved on the enquiry. Never applied to existing students, known enquirers, opted-out or foreign numbers.
+- **Parsers deliberately not written** (`src/justdial/parsers.ts`): they wait for real samples. Until then every Justdial SMS/email is stored raw and admins get its text, so no lead is lost.
+- **Fix (pre-empted)**: a foreign WhatsApp number whose last 10 digits look like an Indian mobile (UK `447700900123` → `7700900123`) was being matched to, and could have been turned into, an Indian enquiry. Its STOP could also have set DND on an unrelated person's enquiry. WhatsApp IDs now count as Indian mobiles only as `91` + 10 digits (`indianMobileFromWaId`), and opt-outs of foreign numbers are matched by full WhatsApp ID.
+- **Changed**: website leads now go through the intake. `NotificationService.newLead` no longer sends the free-form admin WhatsApp (which only arrived inside a 24-hour window); the staff alert template replaces it. `sendNewLeadWhatsAppToAdmin` removed.
+- **Changed**: an inbound WhatsApp message now always notifies the enquiry owner (or admins), except on opt-out.
+- New: `Enquiry.sourceDetails`, `Enquiry.firstContact`; `WhatsAppSettings.autoFirstContact`, `justdialSmsSenders`, `justdialCategoryMap`; `IntegrationState` (last-run health); admin `GET /api/inbound/leads`, `GET /api/inbound/status`; setup-script command `justdial-senders`; jobs: first-contact sweeper (1m), Gmail (2m), missing SMS (5m).
+- New optional env: `SMS_FORWARDER_TOKEN`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`. When unset, the server still boots and that path is idle or answers 503.
+- Tests: `tests/leadCapture.test.ts` (54). 234/234 total. Setup guide: `docs/LEAD_CAPTURE_SETUP.md`.
+
 ## 2026-12-01 — WhatsApp admissions desk, M1 (foundation)
 
 - **New**: WhatsApp Cloud API webhook at `GET/POST /api/webhooks/whatsapp`. GET does Meta's verify-token handshake. POST checks `X-Hub-Signature-256` (HMAC of the raw body with `WHATSAPP_APP_SECRET`) and handles incoming messages, template button taps, delivered/read/failed receipts, and template status/category changes. Redeliveries are deduped by Meta's message ID; on a processing error the dedupe row is rolled back and Meta retries (same pattern as the Razorpay webhook).

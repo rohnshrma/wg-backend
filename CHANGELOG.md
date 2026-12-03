@@ -4,6 +4,8 @@ Notable changes to the backend. Full context and rationale for each entry lives 
 
 ## 2026-12-03 — WhatsApp chat attachments
 
+- **Changed (same day)**: limits raised to WhatsApp's own (video 16 MB, documents 100 MB; photos stay 5 MB). Uploads go to a temporary file and are streamed to Meta, then deleted, instead of being held in memory. Chat ownership, DND and the window are checked before the upload starts.
+
 - **New**: `POST /api/enquiries/:id/whatsapp/attachment` (multipart `file`, optional `caption`). Photos (JPG/PNG, 5 MB), PDF, Word, Excel, PowerPoint, text and MP4 (10 MB). The type is confirmed from the file's own bytes. DND, the 24-hour window, the master switch and chat ownership are all checked before the file leaves our server. Uploaded straight to Meta: no public URL.
 - **New**: `GET /api/enquiries/:id/whatsapp/media/:messageId` streams a photo or file from the thread, inbound or outbound, to logged-in staff who can see that enquiry. Unknown types (HTML, SVG) only ever download, and the access token is only sent to Meta's hosts.
 - `MessageLog.media`. Messages received before this have no media ID, so their files can't be opened. Meta keeps files for a limited time only; we don't keep a copy.

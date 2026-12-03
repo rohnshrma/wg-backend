@@ -331,7 +331,7 @@ describe('photos and files', () => {
     ['an unsupported type', Buffer.from('MZ'), 'setup.exe'],
     ['an empty file', Buffer.alloc(0), 'a.txt'],
     ['a photo over 5 MB', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(5 * 1024 * 1024)]), 'big.jpg'],
-    ['a file over 10 MB', Buffer.concat([PDF, Buffer.alloc(10 * 1024 * 1024)]), 'big.pdf'],
+    ['a video over 16 MB', Buffer.concat([Buffer.from('\0\0\0\x18ftypmp42'), Buffer.alloc(16 * 1024 * 1024)]), 'big.mp4'],
   ])('refuses %s; nothing reaches WhatsApp', async (_label, buffer, name) => {
     const { agent, user } = await login('admin@example.com', 'admin');
     const enquiry = await makeEnquiry(user._id);
@@ -354,6 +354,30 @@ describe('photos and files', () => {
     await Enquiry.updateOne({ _id: enquiry._id }, { doNotDisturb: true });
     expect((await send(agent)).status).toBe(409);
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('a 30 MB PDF goes through, and no temporary file is left behind, sent or refused', async () => {
+    const { agent, user } = await login('admin@example.com', 'admin');
+    const enquiry = await makeEnquiry(user._id);
+    await open();
+    const fsp = jest.requireActual('fs/promises');
+    const os = jest.requireActual('os');
+    const temp = async () => (await fsp.readdir(os.tmpdir())).filter((f: string) => /^[0-9a-f]{32}$/.test(f)).sort();
+    const before = await temp();
+    let uploaded = 0;
+    post.mockImplementation(async (url: string, body: any) => {
+      if (url.endsWith('/media')) {
+        uploaded = (body.get('file') as Blob).size;
+        return { data: { id: '777001' } };
+      }
+      return { data: { messages: [{ id: `wamid.out-${++n}` }] } };
+    });
+    const big = Buffer.concat([PDF, Buffer.alloc(30 * 1024 * 1024)]);
+    const url = `/api/enquiries/${enquiry._id}/whatsapp/attachment`;
+    expect((await agent.post(url).attach('file', big, 'big.pdf')).status).toBe(201);
+    expect(uploaded).toBe(big.length);
+    expect((await agent.post(url).attach('file', PDF, 'x.exe')).status).toBe(400);
+    expect(await temp()).toEqual(before);
   });
 
   it('a failed upload is reported, not shown as sent', async () => {

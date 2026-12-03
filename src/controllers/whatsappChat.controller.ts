@@ -1,4 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
+import { unlink } from 'fs/promises';
+import os from 'os';
 import multer from 'multer';
 import mongoose from 'mongoose';
 import { z } from 'zod';
@@ -228,12 +230,24 @@ export const replyOnWhatsApp = asyncHandler(async (req: Request, res: Response) 
   sendResponse(res, { statusCode: 201, message: 'Sent', data: { messageId: result.messageId } });
 });
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 5 } }).single('file');
+// On disk, not in memory: a few 100 MB files at once would exhaust the server.
+// multer picks random file names; sendWhatsAppAttachment always deletes the file.
+const upload = multer({ storage: multer.diskStorage({ destination: os.tmpdir() }), limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 5 } }).single('file');
 
-/** One file, held in memory only. Clearer size message than the global handler's. */
+/** Refuses before a large file is uploaded, rather than after. */
+export const checkAttachmentAllowed = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+  const enquiry = await loadEnquiry(req);
+  assertCanReply(req, enquiry);
+  const window = await windowState(enquiry);
+  if (window.optedOut) throw new ConflictError('This enquirer opted out (Do Not Disturb). Nothing can be sent to them.');
+  if (!window.open) throw new ConflictError('The 24-hour window is closed. Send an approved template instead.');
+  next();
+});
+
+/** One file. Clearer size message than the global handler's. */
 export const receiveAttachment = (req: Request, res: Response, next: NextFunction) =>
   upload(req, res, (err: unknown) =>
-    next(err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE' ? new BadRequestError('Too large: the limit is 10 MB (5 MB for photos).') : err)
+    next(err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE' ? new BadRequestError('Too large: the limit is 100 MB (16 MB for videos, 5 MB for photos).') : err)
   );
 
 /**
@@ -241,6 +255,14 @@ export const receiveAttachment = (req: Request, res: Response, next: NextFunctio
  * Same rules as a typed reply: own chats, inside the window, never on DND.
  */
 export const sendWhatsAppAttachment = asyncHandler(async (req: Request, res: Response) => {
+  try {
+    await handleAttachment(req, res);
+  } finally {
+    if (req.file) await unlink(req.file.path).catch((error) => console.error('[whatsapp] temp file not deleted:', error.message));
+  }
+});
+
+const handleAttachment = async (req: Request, res: Response) => {
   const enquiry = await loadEnquiry(req);
   assertCanReply(req, enquiry);
   if (!req.file) throw new BadRequestError('Choose a file to send');
@@ -253,14 +275,14 @@ export const sendWhatsAppAttachment = asyncHandler(async (req: Request, res: Res
   const result = await sendAttachment(
     enquiry.mobile,
     // multer 1.x decodes file names as latin1; they're really UTF-8.
-    { originalName: Buffer.from(req.file.originalname, 'latin1').toString('utf8'), buffer: req.file.buffer },
+    { originalName: Buffer.from(req.file.originalname, 'latin1').toString('utf8'), path: req.file.path, size: req.file.size },
     caption,
     { enquiryId: enquiry._id, sentBy: req.user!._id }
   );
   if (!result.ok) throw failureToError(result);
   await takeOver(enquiry, req.user!._id);
   sendResponse(res, { statusCode: 201, message: 'Sent', data: { messageId: result.messageId } });
-});
+};
 
 /** @route GET /api/enquiries/:id/whatsapp/media/:messageId — a file from this thread. */
 export const getWhatsAppMedia = asyncHandler(async (req: Request, res: Response) => {

@@ -1,4 +1,5 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
+import multer from 'multer';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import Enquiry, { IEnquiry } from '../models/Enquiry';
@@ -16,6 +17,7 @@ import {
   ServiceUnavailableError,
 } from '../utils/apiError';
 import { formatPhone, sendFreeformText, sendTemplateMessage, WhatsAppSendResult } from '../services/whatsappService';
+import { MAX_ATTACHMENT_BYTES, mediaResponseHeaders, openMedia, sendAttachment } from '../services/whatsappMedia';
 import { formatEnquiryDate, formatEnquiryDateTime } from '../services/enquiryIntake';
 import { TEMPLATE_DEFINITIONS, TemplateParam } from '../whatsapp/templateDefinitions';
 
@@ -171,7 +173,7 @@ export const getWhatsAppThread = asyncHandler(async (req: Request, res: Response
   const messages = await MessageLog.find({ ...threadFilter(enquiry), ...(before ? { createdAt: { $lt: before } } : {}) })
     .sort({ createdAt: -1 })
     .limit(limit + 1)
-    .select('direction preview messageType templateName status deliveryStatus error createdAt sentBy')
+    .select('direction preview messageType templateName status deliveryStatus error createdAt sentBy media')
     .populate('sentBy', 'name email')
     .lean();
 
@@ -224,6 +226,53 @@ export const replyOnWhatsApp = asyncHandler(async (req: Request, res: Response) 
   if (!result.ok) throw failureToError(result);
   await takeOver(enquiry, req.user!._id);
   sendResponse(res, { statusCode: 201, message: 'Sent', data: { messageId: result.messageId } });
+});
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 5 } }).single('file');
+
+/** One file, held in memory only. Clearer size message than the global handler's. */
+export const receiveAttachment = (req: Request, res: Response, next: NextFunction) =>
+  upload(req, res, (err: unknown) =>
+    next(err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE' ? new BadRequestError('Too large: the limit is 10 MB (5 MB for photos).') : err)
+  );
+
+/**
+ * @route POST /api/enquiries/:id/whatsapp/attachment  (multipart: file, caption?)
+ * Same rules as a typed reply: own chats, inside the window, never on DND.
+ */
+export const sendWhatsAppAttachment = asyncHandler(async (req: Request, res: Response) => {
+  const enquiry = await loadEnquiry(req);
+  assertCanReply(req, enquiry);
+  if (!req.file) throw new BadRequestError('Choose a file to send');
+  const caption = typeof req.body?.caption === 'string' ? req.body.caption.trim() : '';
+  if (caption.length > 1024) throw new BadRequestError('The caption is too long (1024 characters at most)');
+  if ((await windowState(enquiry)).optedOut) {
+    throw new ConflictError('This enquirer opted out (Do Not Disturb). Nothing can be sent to them.');
+  }
+
+  const result = await sendAttachment(
+    enquiry.mobile,
+    // multer 1.x decodes file names as latin1; they're really UTF-8.
+    { originalName: Buffer.from(req.file.originalname, 'latin1').toString('utf8'), buffer: req.file.buffer },
+    caption,
+    { enquiryId: enquiry._id, sentBy: req.user!._id }
+  );
+  if (!result.ok) throw failureToError(result);
+  await takeOver(enquiry, req.user!._id);
+  sendResponse(res, { statusCode: 201, message: 'Sent', data: { messageId: result.messageId } });
+});
+
+/** @route GET /api/enquiries/:id/whatsapp/media/:messageId — a file from this thread. */
+export const getWhatsAppMedia = asyncHandler(async (req: Request, res: Response) => {
+  const enquiry = await loadEnquiry(req);
+  const messageId = String(req.params.messageId);
+  const log = mongoose.isValidObjectId(messageId) ? await MessageLog.findOne({ _id: messageId, ...threadFilter(enquiry) }).lean() : null;
+  if (!log?.media?.id) throw new NotFoundError('File not found');
+  const stream = await openMedia(log.media.id);
+  res.set(mediaResponseHeaders(log.media.mimeType, log.media.filename));
+  stream.on('error', () => res.destroy());
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
 });
 
 export const templateSendSchema = z

@@ -291,6 +291,141 @@ describe('access', () => {
   });
 });
 
+// ---------------------------------------------------------- attachments
+
+describe('photos and files', () => {
+  const PDF = Buffer.from('%PDF-1.4 test brochure');
+  const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100)]);
+  const open = () => WhatsAppContact.create({ waId: WA, mobile: MOBILE, lastInboundAt: new Date() });
+  const uploads = () => post.mock.calls.filter(([url]) => String(url).endsWith('/media'));
+  const sends = () => post.mock.calls.filter(([url]) => String(url).endsWith('/messages')).map(([, d]) => d);
+  beforeEach(() => {
+    post.mockImplementation(async (url: string) =>
+      url.endsWith('/media') ? { data: { id: '777001' } } : { data: { messages: [{ id: `wamid.out-${++n}` }] } }
+    );
+  });
+
+  it('sends a PDF with a caption, logs it and takes over the chat', async () => {
+    const { agent, user } = await login('admin@example.com', 'admin');
+    const enquiry = await makeEnquiry(user._id);
+    await open();
+    const res = await agent.post(`/api/enquiries/${enquiry._id}/whatsapp/attachment`).field('caption', 'Curriculum').attach('file', PDF, 'data analytics.pdf');
+    expect(res.status).toBe(201);
+    expect(uploads()).toHaveLength(1);
+    expect(sends()).toEqual([expect.objectContaining({ to: WA, type: 'document', document: { id: '777001', caption: 'Curriculum', filename: 'data analytics.pdf' } })]);
+    const thread = await agent.get(`/api/enquiries/${enquiry._id}/whatsapp`);
+    expect(thread.body.data.messages[0].media).toMatchObject({ mimeType: 'application/pdf', filename: 'data analytics.pdf', caption: 'Curriculum' });
+    expect(thread.body.data.humanTakeover.active).toBe(true);
+  });
+
+  it('sends a photo as an image', async () => {
+    const { agent, user } = await login('admin@example.com', 'admin');
+    const enquiry = await makeEnquiry(user._id);
+    await open();
+    expect((await agent.post(`/api/enquiries/${enquiry._id}/whatsapp/attachment`).attach('file', JPG, 'class.JPG')).status).toBe(201);
+    expect(sends()[0]).toMatchObject({ type: 'image', image: { id: '777001' } });
+  });
+
+  it.each([
+    ['a disguised file', Buffer.from('<html>hi</html>'), 'brochure.pdf'],
+    ['an unsupported type', Buffer.from('MZ'), 'setup.exe'],
+    ['an empty file', Buffer.alloc(0), 'a.txt'],
+    ['a photo over 5 MB', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(5 * 1024 * 1024)]), 'big.jpg'],
+    ['a file over 10 MB', Buffer.concat([PDF, Buffer.alloc(10 * 1024 * 1024)]), 'big.pdf'],
+  ])('refuses %s; nothing reaches WhatsApp', async (_label, buffer, name) => {
+    const { agent, user } = await login('admin@example.com', 'admin');
+    const enquiry = await makeEnquiry(user._id);
+    await open();
+    expect((await agent.post(`/api/enquiries/${enquiry._id}/whatsapp/attachment`).attach('file', buffer, name)).status).toBe(400);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('outside the window, on DND, switched off, or for someone else\'s chat: the file never leaves our server', async () => {
+    const { agent, user } = await login('admin@example.com', 'admin');
+    const { agent: other } = await login('c2@example.com', 'counsellor');
+    const enquiry = await makeEnquiry(user._id);
+    const send = (a: typeof agent) => a.post(`/api/enquiries/${enquiry._id}/whatsapp/attachment`).attach('file', PDF, 'a.pdf');
+    expect((await send(agent)).status).toBe(409); // no window
+    await open();
+    expect((await send(other)).status).toBe(404);
+    await WhatsAppSettings.updateOne({ key: 'default' }, { enabled: false });
+    expect((await send(agent)).status).toBe(503);
+    await WhatsAppSettings.updateOne({ key: 'default' }, { enabled: true });
+    await Enquiry.updateOne({ _id: enquiry._id }, { doNotDisturb: true });
+    expect((await send(agent)).status).toBe(409);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('a failed upload is reported, not shown as sent', async () => {
+    const { agent, user } = await login('admin@example.com', 'admin');
+    const enquiry = await makeEnquiry(user._id);
+    await open();
+    post.mockRejectedValue(new Error('network'));
+    expect((await agent.post(`/api/enquiries/${enquiry._id}/whatsapp/attachment`).attach('file', PDF, 'a.pdf')).status).toBe(502);
+    expect(await MessageLog.countDocuments({ status: 'sent' })).toBe(0);
+  });
+
+  describe('opening a file the enquirer sent', () => {
+    const { Readable } = jest.requireActual('stream');
+    const receive = async (media: Record<string, unknown>, type = 'image') => {
+      const { agent, user } = await login('admin@example.com', 'admin');
+      const enquiry = await makeEnquiry(user._id);
+      await inbound({ id: `wamid.in-${++inId}`, type, [type]: media });
+      const log = await MessageLog.findOne({ direction: 'inbound' });
+      return { agent, enquiry, url: `/api/enquiries/${enquiry._id}/whatsapp/media/${log!._id}` };
+    };
+    const meta = (url: string) =>
+      jest.spyOn(axios, 'get').mockImplementation(async (u: string) =>
+        u.includes('graph.facebook.com') ? { data: { url } } : { data: Readable.from([Buffer.from('bytes')]) }
+      );
+
+    it('streams it to the chat owner, and not to another counsellor or a logged-out visitor', async () => {
+      const { agent, url } = await receive({ id: '555', mime_type: 'image/jpeg', caption: 'my marksheet' });
+      const get = meta('https://lookaside.fbsbx.com/whatsapp/x');
+      const res = await agent.get(url);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toBe('image/jpeg');
+      expect(res.headers['cache-control']).toMatch(/private/);
+      get.mockClear();
+      const { agent: other } = await login('c2@example.com', 'counsellor');
+      expect((await other.get(url)).status).toBe(404);
+      expect((await request(app).get(url)).status).toBe(401);
+      expect(get).not.toHaveBeenCalled();
+    });
+
+    it('an HTML file only ever downloads, never opens as a page on our domain', async () => {
+      const { agent, url } = await receive({ id: '556', mime_type: 'text/html', filename: 'x.html' }, 'document');
+      meta('https://lookaside.fbsbx.com/whatsapp/x');
+      const res = await agent.get(url);
+      expect(res.headers['content-type']).toBe('application/octet-stream');
+      expect(res.headers['content-disposition']).toMatch(/^attachment/);
+    });
+
+    it('never sends the access token to a host that is not Meta\'s', async () => {
+      const { agent, url } = await receive({ id: '557', mime_type: 'image/png' });
+      const get = meta('https://fbsbx.com.evil.example/x');
+      expect((await agent.get(url)).status).toBe(502);
+      expect(get).toHaveBeenCalledTimes(1);
+    });
+
+    it('an expired file gives a clear 404', async () => {
+      const { agent, url } = await receive({ id: '558', mime_type: 'image/png' });
+      jest.spyOn(axios, 'get').mockRejectedValue({ response: { status: 400 } });
+      const res = await agent.get(url);
+      expect(res.status).toBe(404);
+      expect(res.body.message).toMatch(/no longer available/);
+    });
+  });
+
+  it('a reply with a link asks WhatsApp for a link preview', async () => {
+    const { agent, user } = await login('admin@example.com', 'admin');
+    const enquiry = await makeEnquiry(user._id);
+    await open();
+    await agent.post(`/api/enquiries/${enquiry._id}/whatsapp/reply`).send({ text: 'See https://webigeeks.com' });
+    expect(sends()[0].text).toEqual({ preview_url: true, body: 'See https://webigeeks.com' });
+  });
+});
+
 // ------------------------------------------------------------ rate limit
 
 describe('chat polling has its own rate-limit budget', () => {

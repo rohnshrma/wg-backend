@@ -2,7 +2,7 @@ import axios from "axios";
 import mongoose from "mongoose";
 import { env } from "../config/env";
 import { getWhatsAppRuntime } from "../config/whatsapp";
-import { logMessage } from "../models/MessageLog";
+import { logMessage, MessageMedia } from "../models/MessageLog";
 import WhatsAppContact, { isInServiceWindow } from "../models/WhatsAppContact";
 import WhatsAppTemplate from "../models/WhatsAppTemplate";
 import { isRecipientMuted } from "../utils/doNotDisturb";
@@ -28,6 +28,7 @@ export interface WhatsAppSendMeta {
   enquiryId?: mongoose.Types.ObjectId | string;
   templateName?: string;
   sentBy?: mongoose.Types.ObjectId | string; // staff user who typed it in the chat view
+  media?: MessageMedia;
 }
 
 // Format phone number to WhatsApp format (91XXXXXXXXXX)
@@ -49,6 +50,7 @@ const previewOf = (data: any): string => {
   }
   if (data.type === "interactive") return data.interactive?.body?.text || "[interactive]";
   if (data.type === "document") return `[document] ${data.document?.filename || data.document?.link || ""}`;
+  if (data.type === "image" || data.type === "video") return `[${data.type}] ${data[data.type]?.caption || ""}`.trim();
   return `[${data.type || "message"}]`;
 };
 
@@ -73,6 +75,7 @@ export const postWhatsAppMessage = async (
     templateName: meta.templateName,
     enquiryId: meta.enquiryId,
     sentBy: meta.sentBy,
+    media: meta.media,
   };
   const fail = async (reason: WhatsAppSendFailure, error?: string): Promise<WhatsAppSendResult> => {
     await logMessage({ ...base, status: reason === "dnd" ? "suppressed" : "failed", error: error || reason });
@@ -212,7 +215,8 @@ export const sendFreeformMessage = async (
 };
 
 export const sendFreeformText = (to: string, body: string, meta: WhatsAppSendMeta = {}) =>
-  sendFreeformMessage(to, { type: "text", text: { preview_url: false, body } }, meta);
+  // preview_url shows WhatsApp's link preview card when the text has a link.
+  sendFreeformMessage(to, { type: "text", text: { preview_url: /https?:\/\//i.test(body), body } }, meta);
 
 // 1. Send text message
 export const sendWhatsAppText = (to: string, body: string) =>

@@ -4,6 +4,8 @@ Notable changes to the backend. Full context and rationale for each entry lives 
 
 ## 2026-12-03 — Fees and claims off the public site
 
+- **Wording (owner, same day)**: "100% job assistance", never a placement or job guarantee. The SQL course uses SQL Server or PostgreSQL.
+
 - **Changed**: `GET /api/courses` and `/api/courses/:slug` no longer return `fees` without a valid login. The student profile form still gets them.
 - **New**: `scripts/cleanPublicCourseContent.ts` (dry run by default, `--apply` to write): removes fee and instalment FAQs, replaces placement promises with job assistance, sets every course to hybrid, and fixes durations, Flask/Django/Spring Boot and search descriptions. Never touches `fees`.
 - `seedCourseFaqs.ts` no longer creates a fee FAQ.

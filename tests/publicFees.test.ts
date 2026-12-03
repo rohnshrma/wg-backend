@@ -42,7 +42,7 @@ describe('cleanCourse', () => {
 
   it('removes fees, instalments, promises and full-stack-only topics, and is stable on a second run', () => {
     const out = cleanCourse(base);
-    expect(JSON.stringify(out)).not.toMatch(/₹|EMI|fee\b|install|placement|100%/i);
+    expect(JSON.stringify(out)).not.toMatch(/₹|EMI|fee\b|install|placement|100% (?!job assistance)/i);
     expect(JSON.stringify([out.curriculum, out.technologies, out.faqs])).not.toMatch(/Flask|Django/i);
     expect(out.faqs.map((f) => f.question)).toEqual(['Do I need prior coding experience?', 'Do you provide job assistance?']);
     expect(out.mode).toBe('hybrid');

@@ -42,6 +42,12 @@ export interface IEnquiry extends Document {
   source: EnquirySource;
   stage: EnquiryStage;
   stageHistory: IStageHistoryEntry[];
+  // Do Not Disturb for this enquirer (e.g. they replied STOP / "Not
+  // interested" on WhatsApp). Absolute: enforced in the low-level senders,
+  // so nothing is emailed or WhatsApped to this mobile/email while it's on.
+  doNotDisturb: boolean;
+  doNotDisturbAt?: Date;
+  doNotDisturbReason?: string;
   owner: mongoose.Types.ObjectId;
   createdBy: mongoose.Types.ObjectId;
   createdAt: Date;
@@ -114,6 +120,9 @@ const enquirySchema = new Schema<IEnquiry>(
         note: { type: String, trim: true, maxlength: 500 },
       },
     ],
+    doNotDisturb: { type: Boolean, default: false },
+    doNotDisturbAt: Date,
+    doNotDisturbReason: { type: String, trim: true, maxlength: 300 },
     owner: {
       type: Schema.Types.ObjectId,
       ref: 'User',

@@ -1,5 +1,29 @@
 # TASKS — next session
 
+## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
+
+M1 (foundation) is built on branch `feat/whatsapp-m1-foundation` in `_wt/backend`, committed locally, **not pushed** (pushes to `main` need Rohan's explicit OK). See `ROADMAP.md` "WhatsApp + AI admissions desk — M1" and the runbook in `docs/WHATSAPP_SETUP.md`.
+
+**Waiting on Rohan (blocks real-world verification of M1):**
+- [ ] OK to push the branch and open PR #1 (M1), then merge → Render deploy
+- [ ] Meta developer app linked to WABA `2187493875152736` → `WHATSAPP_APP_SECRET` in Render (guide Step 1)
+- [ ] System user + permanent token → `WHATSAPP_ACCESS_TOKEN` in Render (Step 2)
+- [ ] `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_VERIFY_TOKEN` in Render (Step 3)
+- [ ] Number verify + register with PIN via the Render shell (Step 5); display name "Webigeeks" approved
+- [ ] Webhook callback + field subscriptions (Step 6), payment method (Step 7)
+- [ ] `submit-templates`, then wait for Meta approval (Step 8)
+
+**Needed before M2–M3 can be finished:**
+- [ ] 5–10 real Justdial lead SMS (as received on the forwarder phone; mask digits if you like, but keep the exact layout and the sender ID)
+- [ ] 3–5 real Justdial instant emails (raw text or forwarded `.eml`)
+- [ ] Which SMS-forwarder app is on the Android phone (decides the POST body format)
+- [ ] Google Cloud project + OAuth client for read-only Gmail access (steps to be given in M2)
+- [ ] `ANTHROPIC_API_KEY` in Render (M3)
+- [ ] FAQ answers: batch timings, demo days/times, EMI/AutoPay options, address + directions, certificates, placement-assistance wording
+- [ ] Demo slot schedule (days, times, seats per slot, who runs each)
+
+**Milestones:** M1 foundation ✅ (local) · M2 lead capture · M3 AI agent · M4 admin/counsellor UI · M5 doc-keeper agent + hooks
+
 > Open work as of end of **2026-08-26 night → 2026-08-27** session. Full context for
 > everything here lives in `ROADMAP.md` under "Ads LP shipped to production, and the
 > three regressions that surfaced after". Read that section first — it explains *why*

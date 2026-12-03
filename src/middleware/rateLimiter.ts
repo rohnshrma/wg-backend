@@ -7,9 +7,12 @@ import rateLimit from 'express-rate-limit';
 // in development and production, where they actually matter.
 const skipInTests = () => process.env.NODE_ENV === 'test';
 
-// General API rate limiter
+// General API rate limiter. Provider webhooks are exempt: they're verified
+// by HMAC signature instead, and WhatsApp alone sends up to three receipts
+// (sent/delivered/read) per message from a handful of Meta IPs, which would
+// exhaust 100/15min on an ordinary day and make Meta drop events.
 export const apiLimiter = rateLimit({
-  skip: skipInTests,
+  skip: (req) => skipInTests() || req.path.startsWith('/webhooks/'),
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 100, // limit each IP to 100 requests per windowMs
   message: {

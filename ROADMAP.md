@@ -38,6 +38,12 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## WhatsApp chat attachments + go-live (2026-12-03)
+
+**Live since 2026-12-03:** M1 and M2 merged and deployed, webhook verified, Meta app published, all 5 templates approved, sending switched on. (Notes below that say "not pushed" or "not merged" are out of date.)
+
+**Attachments:** staff can send photos, PDFs, Office files, text and MP4 from the chat, and open what enquirers send. Branch `feat/whatsapp-attachments` in both repos. Files are referenced by Meta media ID and proxied through a logged-in route rather than stored in Cloudinary, because enquirers send personal documents and Cloudinary URLs are public. The trade-off: Meta deletes media after a while. If files need to be kept, add private storage.
+
 ## WhatsApp + AI admissions desk — M2 lead capture (2026-12-02)
 
 **Branch:** `feat/whatsapp-m2-lead-capture` in both worktrees (backend stacked on M1; frontend off `main`). Pushed 2026-12-02 with Rohan's OK; backend PR #2 is based on the M1 branch until PR #1 merges. Not merged: Rohan reviews and merges.

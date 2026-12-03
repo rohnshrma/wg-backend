@@ -8,6 +8,7 @@ import { indianMobileFromWaId } from '../utils/doNotDisturb';
 import { applyTemplateWebhook } from './whatsappTemplateService';
 import { OPT_OUT_BUTTONS } from '../whatsapp/templateDefinitions';
 import { recordChatActivity } from './whatsappChatState';
+import { inboundMedia } from './whatsappMedia';
 import User from '../models/User';
 
 /**
@@ -191,6 +192,7 @@ const handleInboundMessage = async (msg: any, profileName: string | undefined, b
       status: 'received',
       providerMessageId: msg.id,
       messageType: msg.type,
+      media: inboundMedia(msg),
       enquiryId: enquiry?._id,
     });
   } catch (error: any) {

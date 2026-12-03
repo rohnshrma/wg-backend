@@ -2,7 +2,7 @@
 
 ## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
 
-Built in the `_wt/backend` + `_wt/frontend` worktrees. M1 and M2 **pushed as PRs, not merged** (2026-12-02); Rohan reviews and merges. Every push to `main` needs his explicit OK:
+Built in the `_wt/backend` + `_wt/frontend` worktrees. M1 and M2 **merged, deployed and switched on** (2026-12-03). Attachments: `feat/whatsapp-attachments`, PRs open. Every push to `main` needs his explicit OK:
 - **M1 foundation**: `feat/whatsapp-m1-foundation` (backend). Runbook: `docs/WHATSAPP_SETUP.md`.
 - **M2 lead capture**: `feat/whatsapp-m2-lead-capture` (backend, stacked on M1; frontend off `origin/main`). Runbook: `docs/LEAD_CAPTURE_SETUP.md`.
 

@@ -10,6 +10,13 @@ import mongoose, { Document, Schema } from 'mongoose';
 export type MessageDirection = 'outbound' | 'inbound';
 export type DeliveryStatus = 'sent' | 'delivered' | 'read' | 'failed';
 
+export interface MessageMedia {
+  id: string; // Meta media ID
+  mimeType: string;
+  filename?: string;
+  caption?: string;
+}
+
 export interface IMessageLog extends Document {
   channel: 'email' | 'whatsapp';
   direction: MessageDirection;
@@ -33,6 +40,7 @@ export interface IMessageLog extends Document {
   pricingCategory?: string; // utility / marketing / service / authentication
   enquiryId?: mongoose.Types.ObjectId;
   sentBy?: mongoose.Types.ObjectId; // staff user, for messages typed in the chat view
+  media?: MessageMedia; // photo/file, held by Meta (see services/whatsappMedia)
   createdAt: Date;
 }
 
@@ -56,6 +64,10 @@ const messageLogSchema = new Schema<IMessageLog>(
     pricingCategory: String,
     enquiryId: { type: Schema.Types.ObjectId, ref: 'Enquiry' },
     sentBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    media: {
+      type: new Schema<MessageMedia>({ id: String, mimeType: String, filename: String, caption: String }, { _id: false, id: false }),
+      default: undefined,
+    },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
@@ -91,6 +103,7 @@ export type MessageLogEntry = {
   deliveryStatus?: DeliveryStatus;
   enquiryId?: mongoose.Types.ObjectId | string;
   sentBy?: mongoose.Types.ObjectId | string;
+  media?: MessageMedia;
 };
 
 /**

@@ -63,6 +63,7 @@ export const inquiryLimiter = rateLimit({
 const CHAT_POLL_PATHS = [
   /^\/enquiries\/whatsapp-(inbox|unread)$/,
   /^\/enquiries\/[0-9a-fA-F]{24}\/whatsapp$/,
+  /^\/enquiries\/[0-9a-fA-F]{24}\/whatsapp\/media\/[0-9a-fA-F]{24}$/, // photos in an open chat
   /^\/notifications$/,
 ];
 export const isChatPoll = (req: { method: string; path: string }) =>

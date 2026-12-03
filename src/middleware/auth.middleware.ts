@@ -70,6 +70,22 @@ export const protect = async (
 };
 
 /**
+ * Does this request carry a valid login? For public routes that show a
+ * little more to logged-in people. Never use it to guard an action.
+ */
+export const hasValidSession = (req: Request): boolean => {
+  const header = req.headers.authorization;
+  const token = header?.startsWith('Bearer') ? header.split(' ')[1] : req.cookies?.token;
+  if (!token) return false;
+  try {
+    jwt.verify(token, env.JWT_SECRET);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Restrict to specific roles
  */
 export const authorize = (...roles: string[]) => {

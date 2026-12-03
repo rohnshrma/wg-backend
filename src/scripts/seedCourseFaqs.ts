@@ -25,7 +25,6 @@ function buildFaqs(course: {
   duration: string;
   mode: 'online' | 'offline' | 'hybrid';
   level: string;
-  fees: number;
 }): ICourseFAQ[] {
   const modeAnswer =
     course.mode === 'online'
@@ -42,10 +41,6 @@ function buildFaqs(course: {
     {
       question: `Is the ${course.title} course available online?`,
       answer: modeAnswer,
-    },
-    {
-      question: `What is the fee for the ${course.title} course?`,
-      answer: `The ${course.title} course fee is ₹${course.fees.toLocaleString('en-IN')}.`,
     },
     {
       question: `Do I need prior experience to join the ${course.title} course?`,

@@ -4,6 +4,14 @@ import { generateSlug } from '../utils/helpers';
 import asyncHandler from '../utils/asyncHandler';
 import { sendResponse } from '../utils/apiResponse';
 import { NotFoundError, ConflictError } from '../utils/apiError';
+import { hasValidSession } from '../middleware/auth.middleware';
+
+// Fees are never public: the counsellor confirms them. Logged-in students
+// still need them (their profile form picks a course and its fee).
+const withoutFees = (req: Request, res: Response) => {
+  res.vary('Cookie');
+  return hasValidSession(req) ? '' : ' -fees';
+};
 
 /**
  * @desc    Get all courses (public)
@@ -26,8 +34,9 @@ export const getAllCourses = asyncHandler(
       ];
     }
 
+    const fees = withoutFees(req, res) ? '' : ' fees';
     const courses = await Course.find(query)
-      .select('title slug shortDescription thumbnailUrl duration mode level fees isFeatured technologies displayOrder createdAt updatedAt')
+      .select(`title slug shortDescription thumbnailUrl duration mode level${fees} isFeatured technologies displayOrder createdAt updatedAt`)
       .sort({ displayOrder: 1, createdAt: -1 });
 
     sendResponse(res, {
@@ -47,7 +56,7 @@ export const getCourseBySlug = asyncHandler(
     const course = await Course.findOne({
       slug: req.params.slug,
       isActive: true,
-    });
+    }).select(withoutFees(req, res).trim());
 
     if (!course) throw new NotFoundError('Course not found');
 

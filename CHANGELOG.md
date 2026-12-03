@@ -2,6 +2,13 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
+## 2026-12-03 — Fees and claims off the public site
+
+- **Changed**: `GET /api/courses` and `/api/courses/:slug` no longer return `fees` without a valid login. The student profile form still gets them.
+- **New**: `scripts/cleanPublicCourseContent.ts` (dry run by default, `--apply` to write): removes fee and instalment FAQs, replaces placement promises with job assistance, sets every course to hybrid, and fixes durations, Flask/Django/Spring Boot and search descriptions. Never touches `fees`.
+- `seedCourseFaqs.ts` no longer creates a fee FAQ.
+- Tests: `publicFees.test.ts` (3). 284/284.
+
 ## 2026-12-03 — WhatsApp chat attachments
 
 - **Changed (same day)**: limits raised to WhatsApp's own (video 16 MB, documents 100 MB; photos stay 5 MB). Uploads go to a temporary file and are streamed to Meta, then deleted, instead of being held in memory. Chat ownership, DND and the window are checked before the upload starts.

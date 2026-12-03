@@ -6,6 +6,7 @@ import { logMessage } from "../models/MessageLog";
 import WhatsAppContact, { isInServiceWindow } from "../models/WhatsAppContact";
 import WhatsAppTemplate from "../models/WhatsAppTemplate";
 import { isRecipientMuted } from "../utils/doNotDisturb";
+import { recordChatActivity } from "./whatsappChatState";
 
 export type WhatsAppSendFailure =
   | "dnd"
@@ -26,6 +27,7 @@ export interface WhatsAppSendResult {
 export interface WhatsAppSendMeta {
   enquiryId?: mongoose.Types.ObjectId | string;
   templateName?: string;
+  sentBy?: mongoose.Types.ObjectId | string; // staff user who typed it in the chat view
 }
 
 // Format phone number to WhatsApp format (91XXXXXXXXXX)
@@ -70,6 +72,7 @@ export const postWhatsAppMessage = async (
     messageType: data.type,
     templateName: meta.templateName,
     enquiryId: meta.enquiryId,
+    sentBy: meta.sentBy,
   };
   const fail = async (reason: WhatsAppSendFailure, error?: string): Promise<WhatsAppSendResult> => {
     await logMessage({ ...base, status: reason === "dnd" ? "suppressed" : "failed", error: error || reason });
@@ -102,6 +105,7 @@ export const postWhatsAppMessage = async (
     });
     const messageId: string | undefined = response?.data?.messages?.[0]?.id;
     await logMessage({ ...base, status: "sent", providerMessageId: messageId, deliveryStatus: "sent" });
+    if (meta.enquiryId) await recordChatActivity(meta.enquiryId, "outbound", base.preview);
     console.log("📱 WhatsApp message sent");
     return { ok: true, messageId };
   } catch (error: any) {
@@ -134,6 +138,7 @@ export const sendTemplateMessage = async (opts: {
   templateName: string;
   bodyParams?: string[];
   enquiryId?: mongoose.Types.ObjectId | string;
+  sentBy?: mongoose.Types.ObjectId | string;
 }): Promise<WhatsAppSendResult> => {
   const to = formatPhone(opts.to);
   const template = await WhatsAppTemplate.findOne({ name: opts.templateName }).sort({ updatedAt: -1 });
@@ -169,7 +174,7 @@ export const sendTemplateMessage = async (opts: {
     });
     return { ok: false, reason: "template_not_approved" };
   }
-  return postWhatsAppMessage(data, { enquiryId: opts.enquiryId, templateName: opts.templateName });
+  return postWhatsAppMessage(data, { enquiryId: opts.enquiryId, templateName: opts.templateName, sentBy: opts.sentBy });
 };
 
 /** True if this number messaged us in the last 24 hours. */
@@ -296,18 +301,3 @@ export const sendLeadFollowUpWhatsApp = (
     to,
     `Hi ${name}! 👋\n\nThank you for your interest in *${courseName}* at WebiGeeks.\n\nWe'd love to help you get started! Here's what we offer:\n✅ 100% Practical Training\n✅ AI-Integrated Curriculum\n✅ Placement Assistance\n✅ Flexible Timings\n\n📞 Call us or reply to this message to book a FREE demo class!\n\n🔗 ${env.SITE_URL || "https://webigeeks.com"}/courses`
   );
-
-// 7. New lead notification (to admin)
-export const sendNewLeadWhatsAppToAdmin = (
-  name: string,
-  phone: string,
-  course: string,
-  source: string
-) => {
-  const adminPhone = env.ADMIN_WHATSAPP;
-  if (!adminPhone) return Promise.resolve(false);
-  return sendWhatsAppText(
-    adminPhone,
-    `🔔 *New Lead Received!*\n\n👤 Name: ${name}\n📞 Phone: ${phone}\n📚 Course: ${course}\n📍 Source: ${source}\n\nFollow up ASAP! 🚀`
-  );
-};

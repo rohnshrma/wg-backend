@@ -1,5 +1,13 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
+// From the brief. Editable per business in settings.
+export const DEFAULT_JUSTDIAL_CATEGORY_MAP = [
+  { category: 'Data Analysis Training Centres', course: 'Data Analytics' },
+  { category: 'Ms Excel Training Institutes', course: 'Excel / Power BI' },
+  { category: 'Artificial Intelligence Training Centres', course: 'AI' },
+  { category: 'Computer Coding Classes', course: 'Python / MERN' },
+];
+
 /**
  * Per-business WhatsApp configuration. Non-secret, admin-editable values
  * live here rather than in code, so the multi-tenant branch can later key
@@ -20,6 +28,16 @@ export interface IWhatsAppSettings extends Document {
   // Staff numbers that get new-enquiry alerts (digits, country code first).
   adminAlertNumbers: string[];
   templateLanguage: string;
+  // Send the first WhatsApp template automatically to every new enquiry
+  // (still subject to `enabled` and DND).
+  autoFirstContact: boolean;
+  // SMS sender IDs that count as Justdial (e.g. the "XX-JUSTDL"-style ID shown
+  // on the forwarder phone). Matched case-insensitively on the part after
+  // any "XX-" prefix. Empty = every forwarded SMS is refused unstored.
+  justdialSmsSenders: string[];
+  // Justdial category -> course. A category not listed is "generic" and gets
+  // the generic which-course template.
+  justdialCategoryMap: { category: string; course: string }[];
   updatedBy?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -34,6 +52,18 @@ const whatsAppSettingsSchema = new Schema<IWhatsAppSettings>(
     displayNumber: { type: String, trim: true },
     adminAlertNumbers: [{ type: String, trim: true, match: [/^\d{11,15}$/, 'Use digits only, with country code'] }],
     templateLanguage: { type: String, default: 'en', trim: true },
+    autoFirstContact: { type: Boolean, default: true },
+    justdialSmsSenders: [{ type: String, trim: true, maxlength: 40 }],
+    justdialCategoryMap: {
+      type: [
+        {
+          _id: false,
+          category: { type: String, required: true, trim: true, maxlength: 200 },
+          course: { type: String, required: true, trim: true, maxlength: 120 },
+        },
+      ],
+      default: () => DEFAULT_JUSTDIAL_CATEGORY_MAP.map((m) => ({ ...m })),
+    },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }

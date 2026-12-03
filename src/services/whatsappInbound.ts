@@ -4,9 +4,11 @@ import Notification from '../models/Notification';
 import WhatsAppContact from '../models/WhatsAppContact';
 import { getWhatsAppRuntime } from '../config/whatsapp';
 import { notifyAdmins } from '../utils/notifyAdmins';
-import { lastTenDigits } from '../utils/doNotDisturb';
+import { indianMobileFromWaId } from '../utils/doNotDisturb';
 import { applyTemplateWebhook } from './whatsappTemplateService';
-import { NOT_INTERESTED_BUTTON } from '../whatsapp/templateDefinitions';
+import { OPT_OUT_BUTTONS } from '../whatsapp/templateDefinitions';
+import { recordChatActivity } from './whatsappChatState';
+import User from '../models/User';
 
 /**
  * Everything in a WhatsApp webhook is untrusted data typed by a stranger.
@@ -18,7 +20,7 @@ import { NOT_INTERESTED_BUTTON } from '../whatsapp/templateDefinitions';
 export interface InboundWhatsAppMessage {
   log: IMessageLog;
   waId: string;
-  mobile: string;
+  mobile: string; // 10-digit Indian mobile, or "" for a non-Indian number
   profileName?: string;
   text: string;
   messageType: string;
@@ -96,7 +98,7 @@ const OPT_OUT_CONTAINS = [
  * preference, not an opt-out), but any explicit stop request wins.
  */
 export const isOptOutMessage = (text: string, buttonText?: string): boolean => {
-  if (buttonText && normalise(buttonText) === normalise(NOT_INTERESTED_BUTTON)) return true;
+  if (buttonText && OPT_OUT_BUTTONS.some((b) => normalise(b) === normalise(buttonText))) return true;
   const t = normalise(text || '');
   if (!t) return false;
   if (OPT_OUT_EXACT.has(t)) return true;
@@ -111,21 +113,26 @@ export const isOptOutMessage = (text: string, buttonText?: string): boolean => {
  * confirmation message is sent either: "nothing further, ever".
  */
 export const applyOptOut = async (waId: string, reason: string): Promise<void> => {
-  const mobile = lastTenDigits(waId);
-  if (!mobile) return;
+  // Only an Indian number can match an Enquiry; a foreign one opts out its
+  // own WhatsApp contact only (its last 10 digits may be someone else's mobile).
+  const digits = String(waId || '').replace(/\D/g, '');
+  if (!digits) return;
+  const mobile = indianMobileFromWaId(digits);
   const now = new Date();
   await WhatsAppContact.updateOne(
-    { waId },
-    { $set: { optedOut: true, optedOutAt: now, optOutReason: reason, mobile } },
+    { waId: digits },
+    { $set: { optedOut: true, optedOutAt: now, optOutReason: reason, mobile: mobile || digits } },
     { upsert: true }
   );
-  const result = await Enquiry.updateMany(
-    { mobile, doNotDisturb: { $ne: true } },
-    { $set: { doNotDisturb: true, doNotDisturbAt: now, doNotDisturbReason: reason } }
-  );
+  const result = mobile
+    ? await Enquiry.updateMany(
+        { mobile, doNotDisturb: { $ne: true } },
+        { $set: { doNotDisturb: true, doNotDisturbAt: now, doNotDisturbReason: reason } }
+      )
+    : { modifiedCount: 0 };
   notifyAdmins(
     'WhatsApp opt-out 🔕',
-    `…${mobile.slice(-4)} asked not to be contacted (${reason}). Do Not Disturb is now on${
+    `…${digits.slice(-4)} asked not to be contacted (${reason}). Do Not Disturb is now on${
       result.modifiedCount ? ` for ${result.modifiedCount} enquir${result.modifiedCount === 1 ? 'y' : 'ies'}` : ''
     }.`,
     '/admin/crm/pipeline'
@@ -163,11 +170,13 @@ const findEnquiryForMobile = async (mobile: string) =>
 /** @returns false if this message was already processed (webhook redelivery). */
 const handleInboundMessage = async (msg: any, profileName: string | undefined, businessNumberId: string) => {
   const waId = String(msg.from || '').replace(/\D/g, '');
-  const mobile = lastTenDigits(waId);
-  if (!waId || !mobile || !msg.id) return true;
+  if (!waId || !msg.id) return true;
+  // '' for a non-Indian number: still stored and shown to staff, but never
+  // matched to (or turned into) an Enquiry.
+  const mobile = indianMobileFromWaId(waId) || '';
 
   const { text, buttonText } = extractContent(msg);
-  const enquiry = await findEnquiryForMobile(mobile);
+  const enquiry = mobile ? await findEnquiryForMobile(mobile) : null;
 
   // Insert first: the unique index on providerMessageId makes a redelivered
   // message fail here, before anything else happens twice.
@@ -194,7 +203,7 @@ const handleInboundMessage = async (msg: any, profileName: string | undefined, b
     await WhatsAppContact.updateOne(
       { waId },
       {
-        $set: { mobile, ...(profileName ? { profileName: profileName.slice(0, 200) } : {}) },
+        $set: { mobile: mobile || waId, ...(profileName ? { profileName: profileName.slice(0, 200) } : {}) },
         $max: { lastInboundAt: sentAt },
       },
       { upsert: true }
@@ -203,13 +212,15 @@ const handleInboundMessage = async (msg: any, profileName: string | undefined, b
     const optedOut = isOptOutMessage(text, buttonText);
     if (optedOut) {
       await applyOptOut(waId, buttonText ? `tapped "${buttonText}"` : 'asked to stop on WhatsApp');
-    } else if (!inboundHandlers.length) {
-      // Until the AI agent (M3) is attached, a person has to see every reply.
+    } else {
+      // A person sees every reply until the AI agent (M3) takes over routine chat.
       const preview = text.length > 120 ? `${text.slice(0, 117)}…` : text;
       const title = 'New WhatsApp message 💬';
-      const body = `${enquiry?.name || profileName || `…${mobile.slice(-4)}`}: ${preview}`;
+      const body = `${enquiry?.name || profileName || `…${waId.slice(-4)}`}: ${preview}`;
       if (enquiry) {
-        await Notification.create({ recipientId: enquiry.owner, title, message: body, type: 'general', link: '/admin/crm/pipeline' });
+        const owner = await User.findById(enquiry.owner).select('role');
+        const base = owner?.role === 'counsellor' ? '/counsellor/whatsapp' : '/admin/crm/whatsapp';
+        await Notification.create({ recipientId: enquiry.owner, title, message: body, type: 'general', link: `${base}?id=${enquiry._id}` });
       } else {
         await notifyAdmins(title, body, '/admin/crm/pipeline');
       }
@@ -217,6 +228,15 @@ const handleInboundMessage = async (msg: any, profileName: string | undefined, b
 
     for (const handler of inboundHandlers) {
       await handler({ log, waId, mobile, profileName, text, messageType: msg.type, buttonText, enquiry, optedOut });
+    }
+
+    // Chat view: link the message to its enquiry (a WhatsApp-initiated chat's
+    // first message arrives before the handler creates the enquiry) and
+    // count it as unread.
+    const linked = enquiry || (mobile ? await findEnquiryForMobile(mobile) : null);
+    if (linked) {
+      if (!enquiry) await MessageLog.updateOne({ _id: log._id }, { $set: { enquiryId: linked._id } });
+      await recordChatActivity(linked._id, 'inbound', text, sentAt);
     }
   } catch (error) {
     // Roll back the dedupe row so Meta's retry reprocesses this message
@@ -266,7 +286,7 @@ const handleStatus = async (st: any) => {
     if (waId) {
       await WhatsAppContact.updateOne(
         { waId },
-        { $set: { lastDeliveryError: { code: err?.code, title: err?.title, at }, mobile: lastTenDigits(waId) || waId } },
+        { $set: { lastDeliveryError: { code: err?.code, title: err?.title, at }, mobile: indianMobileFromWaId(waId) || waId } },
         { upsert: true }
       );
       if (OPT_OUT_ERROR_CODES.has(Number(err?.code))) {

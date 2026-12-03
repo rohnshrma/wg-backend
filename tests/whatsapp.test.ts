@@ -113,7 +113,7 @@ const makeEnquiry = async (overrides: Record<string, unknown> = {}) => {
   });
 };
 
-const approveTemplate = async (name = 'course_enquiry_specific') => {
+const approveTemplate = async (name = 'enquiry_received_course') => {
   await seedTemplates();
   await WhatsAppTemplate.updateOne({ name }, { status: 'APPROVED' });
 };
@@ -235,7 +235,7 @@ describe('STOP / Not interested', () => {
     // No confirmation message goes out either.
     expect(postSpy).not.toHaveBeenCalled();
 
-    const template = await sendTemplateMessage({ to: ENQUIRER_MOBILE, templateName: 'course_enquiry_specific', bodyParams: ['Rahul', 'Data Analytics'] });
+    const template = await sendTemplateMessage({ to: ENQUIRER_MOBILE, templateName: 'enquiry_received_course', bodyParams: ['Rahul', 'Data Analytics', '2 Dec 2026'] });
     const text = await sendFreeformText(ENQUIRER_MOBILE, 'hello again');
     expect(template.reason).toBe('dnd');
     expect(text.reason).toBe('dnd');
@@ -250,10 +250,16 @@ describe('STOP / Not interested', () => {
     expect(transporter.sendMail).not.toHaveBeenCalled();
   });
 
-  it('tapping the "Not interested" template button opts out', async () => {
+  it.each([['Stop messages'], ['Not interested']])('tapping the "%s" template button opts out', async (button) => {
     const enquiry = await makeEnquiry();
-    await postWebhook(inboundButton('wamid.btn', 'Not interested'));
+    await postWebhook(inboundButton('wamid.btn', button));
     expect((await Enquiry.findById(enquiry._id))!.doNotDisturb).toBe(true);
+  });
+
+  it('tapping "Get details" is not an opt-out', async () => {
+    const enquiry = await makeEnquiry();
+    await postWebhook(inboundButton('wamid.btn', 'Get details'));
+    expect((await Enquiry.findById(enquiry._id))!.doNotDisturb).toBeFalsy();
   });
 
   it('Meta error 131050 (user stopped our messages) opts the number out', async () => {
@@ -292,7 +298,7 @@ describe('sending', () => {
 
   it('refuses a template that is not APPROVED', async () => {
     await seedTemplates();
-    const result = await sendTemplateMessage({ to: ENQUIRER_MOBILE, templateName: 'course_enquiry_specific', bodyParams: ['Rahul', 'DA'] });
+    const result = await sendTemplateMessage({ to: ENQUIRER_MOBILE, templateName: 'enquiry_received_course', bodyParams: ['Rahul', 'DA', '2 Dec 2026'] });
     expect(result.reason).toBe('template_not_approved');
     expect(postSpy).not.toHaveBeenCalled();
   });
@@ -302,7 +308,7 @@ describe('sending', () => {
     await approveTemplate();
     const result = await sendTemplateMessage({
       to: '+91 98123-45678',
-      templateName: 'course_enquiry_specific',
+      templateName: 'enquiry_received_course',
       bodyParams: ['Rahul\nSharma', 'Data    Analytics'],
       enquiryId: enquiry._id,
     });
@@ -312,13 +318,13 @@ describe('sending', () => {
       to: ENQUIRER_WA,
       type: 'template',
       template: {
-        name: 'course_enquiry_specific',
+        name: 'enquiry_received_course',
         language: { code: 'en' },
         components: [{ type: 'body', parameters: [{ type: 'text', text: 'Rahul Sharma' }, { type: 'text', text: 'Data Analytics' }] }],
       },
     });
     const log = await MessageLog.findOne({ providerMessageId: result.messageId });
-    expect(log).toMatchObject({ templateName: 'course_enquiry_specific', messageType: 'template' });
+    expect(log).toMatchObject({ templateName: 'enquiry_received_course', messageType: 'template' });
     expect(String(log!.enquiryId)).toBe(String(enquiry._id));
   });
 
@@ -372,55 +378,68 @@ describe('delivery and read receipts', () => {
 describe('templates', () => {
   it('builds the Meta payload with examples and quick-reply buttons', async () => {
     await seedTemplates();
-    const t = await WhatsAppTemplate.findOne({ name: 'course_enquiry_generic' });
+    const t = await WhatsAppTemplate.findOne({ name: 'website_enquiry_generic' });
     expect(toMetaTemplatePayload(t!)).toEqual({
-      name: 'course_enquiry_generic',
+      name: 'website_enquiry_generic',
       language: 'en',
       category: 'UTILITY',
       components: [
         {
           type: 'BODY',
-          text: 'Hi {{1}}, this is Webigeeks, Sector 14 Gurugram. You enquired on Justdial for {{2}}. Which course are you interested in?',
-          example: { body_text: [['Rahul', 'Computer Training Institutes']] },
+          text: 'Hi {{1}}, your enquiry made on {{2}} via our website has been received. Reply to this message or tap below to receive the details you requested.',
+          example: { body_text: [['Rahul', '2 Dec 2026']] },
         },
-        {
-          type: 'BUTTONS',
-          buttons: ['Data Analytics', 'Full Stack / MERN', 'Python', 'Excel / Power BI', 'AI / Other', 'Not interested'].map(
-            (text) => ({ type: 'QUICK_REPLY', text })
-          ),
-        },
+        { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Get details' }, { type: 'QUICK_REPLY', text: 'Stop messages' }] },
       ],
     });
   });
 
-  it('every follow-up template offers a "Not interested" button', async () => {
+  it('matches the three templates approved in WhatsApp Manager word for word', async () => {
     await seedTemplates();
-    const followUps = await WhatsAppTemplate.find({ name: /^enquiry_followup_/ });
-    expect(followUps).toHaveLength(3);
-    for (const t of followUps) expect(t.buttons.map((b) => b.text)).toContain('Not interested');
+    const approved: Record<string, string> = {
+      enquiry_received:
+        'Hi {{1}}, your enquiry made on {{2}} via Justdial has been received. Reply to this message or tap below to receive the details you requested.',
+      enquiry_received_course:
+        'Hi {{1}}, your enquiry about {{2}} made on {{3}} via Justdial has been received. Reply to this message or tap below to receive the details you requested.',
+      enquiry_followup:
+        'Hi {{1}}, this is a follow-up on your enquiry made on {{2}} via Justdial. The details you requested are ready. Reply to this message or tap below to receive them.',
+    };
+    for (const [name, body] of Object.entries(approved)) {
+      const t = await WhatsAppTemplate.findOne({ name, language: 'en' });
+      expect(t).toMatchObject({ body, requestedCategory: 'UTILITY' });
+      expect(t!.buttons.map((b) => b.text)).toEqual(['Get details', 'Stop messages']);
+    }
   });
 
-  it('no template text promises guarantees or discounts', async () => {
+  it('every enquirer-facing template offers a "Stop messages" button, and the staff alert has none', async () => {
     await seedTemplates();
     for (const t of await WhatsAppTemplate.find()) {
-      expect(t.body).not.toMatch(/guarantee|discount|% off|hurry|last chance|only today/i);
+      if (t.name === 'staff_new_enquiry_alert') expect(t.buttons).toHaveLength(0);
+      else expect(t.buttons.map((b) => b.text)).toContain('Stop messages');
+    }
+  });
+
+  it('no template text promises guarantees or discounts, or uses the wording Meta flags as marketing', async () => {
+    await seedTemplates();
+    for (const t of await WhatsAppTemplate.find()) {
+      expect(t.body).not.toMatch(/guarantee|discount|% off|hurry|last chance|only today|fees|free demo/i);
     }
   });
 
   it('admin can submit a template, and Meta\'s status webhook updates it', async () => {
     postSpy.mockResolvedValueOnce({ data: { id: '555', status: 'PENDING', category: 'UTILITY' } });
     const agent = await adminAgent();
-    const res = await agent.post('/api/whatsapp/templates/course_enquiry_generic/submit');
+    const res = await agent.post('/api/whatsapp/templates/website_enquiry_generic/submit');
     expect(res.status).toBe(200);
     expect(postSpy).toHaveBeenCalledWith(
       'https://graph.facebook.com/v24.0/2000000000002/message_templates',
-      expect.objectContaining({ name: 'course_enquiry_generic', category: 'UTILITY' }),
+      expect.objectContaining({ name: 'website_enquiry_generic', category: 'UTILITY' }),
       expect.anything()
     );
-    expect(await WhatsAppTemplate.findOne({ name: 'course_enquiry_generic' })).toMatchObject({ status: 'PENDING', metaTemplateId: '555' });
+    expect(await WhatsAppTemplate.findOne({ name: 'website_enquiry_generic' })).toMatchObject({ status: 'PENDING', metaTemplateId: '555' });
 
     // Can't be submitted twice.
-    expect((await agent.post('/api/whatsapp/templates/course_enquiry_generic/submit')).status).toBe(409);
+    expect((await agent.post('/api/whatsapp/templates/website_enquiry_generic/submit')).status).toBe(409);
 
     await postWebhook({
       object: 'whatsapp_business_account',
@@ -430,13 +449,13 @@ describe('templates', () => {
           changes: [
             {
               field: 'message_template_status_update',
-              value: { event: 'APPROVED', message_template_id: 555, message_template_name: 'course_enquiry_generic', message_template_language: 'en', reason: 'NONE' },
+              value: { event: 'APPROVED', message_template_id: 555, message_template_name: 'website_enquiry_generic', message_template_language: 'en', reason: 'NONE' },
             },
           ],
         },
       ],
     });
-    expect((await WhatsAppTemplate.findOne({ name: 'course_enquiry_generic' }))!.status).toBe('APPROVED');
+    expect((await WhatsAppTemplate.findOne({ name: 'website_enquiry_generic' }))!.status).toBe('APPROVED');
   });
 });
 

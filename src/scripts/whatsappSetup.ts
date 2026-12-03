@@ -8,10 +8,11 @@
  *   WHATSAPP_PIN=123456 node dist/scripts/whatsappSetup.js register
  *   node dist/scripts/whatsappSetup.js subscribe-app
  *   node dist/scripts/whatsappSetup.js seed-templates
- *   node dist/scripts/whatsappSetup.js submit-templates
+ *   node dist/scripts/whatsappSetup.js submit-templates [name …]   (syncs first; only submits what Meta doesn't have)
  *   node dist/scripts/whatsappSetup.js sync-templates
  *   node dist/scripts/whatsappSetup.js switch on|off
  *   node dist/scripts/whatsappSetup.js alert-numbers 918766367815[,91…]
+ *   node dist/scripts/whatsappSetup.js justdial-senders <SENDER-ID>[,…]
  *   node dist/scripts/whatsappSetup.js test-template <name> <your-number> [param1] [param2]
  *
  * Prints only Meta's responses and our status summary. Never prints the
@@ -30,8 +31,9 @@ import {
   verifyCode,
 } from '../services/whatsappAccountService';
 import { seedTemplates, submitTemplate, syncTemplates } from '../services/whatsappTemplateService';
+import { TEMPLATE_DEFINITIONS } from '../whatsapp/templateDefinitions';
 
-const USAGE = `Commands: status | request-code [SMS|VOICE] | verify-code <code> | register (PIN via WHATSAPP_PIN env) | subscribe-app | seed-templates | submit-templates | sync-templates | switch on|off | alert-numbers <n1,n2> | test-template <name> <to> [params…]`;
+const USAGE = `Commands: status | request-code [SMS|VOICE] | verify-code <code> | register (PIN via WHATSAPP_PIN env) | subscribe-app | seed-templates | submit-templates [names…] | sync-templates | switch on|off | alert-numbers <n1,n2> | justdial-senders <ID1,ID2> | test-template <name> <to> [params…]`;
 
 const print = (label: string, value: unknown) => console.log(`\n${label}\n${JSON.stringify(value, null, 2)}`);
 
@@ -74,8 +76,19 @@ const main = async () => {
       console.log(`Seeded ${await seedTemplates()} new template definition(s).`);
       break;
     case 'submit-templates': {
+      // Optional names: `submit-templates website_enquiry_generic staff_new_enquiry_alert`.
+      const names = process.argv.slice(3).flatMap((a) => a.split(',')).map((s) => s.trim()).filter(Boolean);
       await seedTemplates();
-      const pending = await WhatsAppTemplate.find({ status: { $in: ['LOCAL', 'REJECTED'] } });
+      // Sync first, so templates that already exist at Meta (e.g. made by
+      // hand in WhatsApp Manager) are marked with their real status and are
+      // never submitted a second time.
+      print('sync', await syncTemplates());
+      const unknown = names.filter((n) => !TEMPLATE_DEFINITIONS.some((d) => d.name === n));
+      if (unknown.length) throw new Error(`Unknown template name(s): ${unknown.join(', ')}`);
+      const pending = await WhatsAppTemplate.find({
+        status: { $in: ['LOCAL', 'REJECTED'] },
+        ...(names.length ? { name: { $in: names } } : {}),
+      });
       for (const t of pending) {
         try {
           const r = await submitTemplate(t.name);
@@ -84,10 +97,11 @@ const main = async () => {
           console.log(`✘ ${t.name}: ${error.message}`);
         }
       }
-      if (!pending.length) console.log('Nothing to submit: every template is already at Meta.');
+      if (!pending.length) console.log('Nothing to submit: every (selected) template is already at Meta.');
       break;
     }
     case 'sync-templates':
+      await seedTemplates();
       print('sync', await syncTemplates());
       print('templates', await WhatsAppTemplate.find().select('name language status category rejectedReason -_id').lean());
       break;
@@ -109,6 +123,20 @@ const main = async () => {
       await getWhatsAppSettings();
       await WhatsAppSettings.updateOne({ key: 'default' }, { $set: { adminAlertNumbers: numbers } });
       console.log(`New-enquiry alerts will go to: ${numbers.join(', ')}`);
+      break;
+    }
+    case 'justdial-senders': {
+      // The sender ID shown on the forwarder phone for Justdial lead SMS.
+      const senders = String(arg || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!senders.length || senders.some((s) => !/^[A-Za-z0-9-]{3,40}$/.test(s))) {
+        throw new Error('Give the sender ID(s) exactly as shown on the phone, comma-separated, e.g. JD-JUSTDL');
+      }
+      await getWhatsAppSettings();
+      await WhatsAppSettings.updateOne({ key: 'default' }, { $set: { justdialSmsSenders: senders } });
+      console.log(`Justdial SMS accepted from: ${senders.join(', ')} (any "XX-" prefix is ignored when matching)`);
       break;
     }
     case 'test-template': {

@@ -100,6 +100,11 @@ const settingsSchema = z
     displayNumber: z.string().trim().max(30),
     adminAlertNumbers: z.array(z.string().trim().regex(/^\d{11,15}$/, 'Digits with country code, e.g. 918766367815')).max(10),
     templateLanguage: z.string().trim().min(2).max(10),
+    autoFirstContact: z.boolean(),
+    justdialSmsSenders: z.array(z.string().trim().min(3).max(40).regex(/^[A-Za-z0-9-]+$/, 'Sender IDs are letters, digits and dashes')).max(10),
+    justdialCategoryMap: z
+      .array(z.object({ category: z.string().trim().min(2).max(200), course: z.string().trim().min(1).max(120) }).strict())
+      .max(50),
   })
   .partial()
   .strict();

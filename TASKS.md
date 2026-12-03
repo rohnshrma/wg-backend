@@ -2,27 +2,39 @@
 
 ## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
 
-M1 (foundation) is built on branch `feat/whatsapp-m1-foundation` in `_wt/backend`, committed locally, **not pushed** (pushes to `main` need Rohan's explicit OK). See `ROADMAP.md` "WhatsApp + AI admissions desk — M1" and the runbook in `docs/WHATSAPP_SETUP.md`.
+Built in the `_wt/backend` + `_wt/frontend` worktrees. M1 and M2 **pushed as PRs, not merged** (2026-12-02); Rohan reviews and merges. Every push to `main` needs his explicit OK:
+- **M1 foundation**: `feat/whatsapp-m1-foundation` (backend). Runbook: `docs/WHATSAPP_SETUP.md`.
+- **M2 lead capture**: `feat/whatsapp-m2-lead-capture` (backend, stacked on M1; frontend off `origin/main`). Runbook: `docs/LEAD_CAPTURE_SETUP.md`.
 
-**Waiting on Rohan (blocks real-world verification of M1):**
-- [ ] OK to push the branch and open PR #1 (M1), then merge → Render deploy
-- [ ] Meta developer app linked to WABA `2187493875152736` → `WHATSAPP_APP_SECRET` in Render (guide Step 1)
-- [ ] System user + permanent token → `WHATSAPP_ACCESS_TOKEN` in Render (Step 2)
-- [ ] `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_VERIFY_TOKEN` in Render (Step 3)
-- [ ] Number verify + register with PIN via the Render shell (Step 5); display name "Webigeeks" approved
-- [ ] Webhook callback + field subscriptions (Step 6), payment method (Step 7)
-- [ ] `submit-templates`, then wait for Meta approval (Step 8)
+See `ROADMAP.md` "WhatsApp + AI admissions desk — M1" / "— M2".
 
-**Needed before M2–M3 can be finished:**
-- [ ] 5–10 real Justdial lead SMS (as received on the forwarder phone; mask digits if you like, but keep the exact layout and the sender ID)
-- [ ] 3–5 real Justdial instant emails (raw text or forwarded `.eml`)
-- [ ] Which SMS-forwarder app is on the Android phone (decides the POST body format)
-- [ ] Google Cloud project + OAuth client for read-only Gmail access (steps to be given in M2)
+**Waiting on Rohan (blocks real-world verification):**
+- [x] OK to push: PR #1 (M1) and PR #2 (M2, backend + frontend) opened 2026-12-02
+- [ ] Review + merge PR #1, then PR #2 (backend PR #2 is based on the M1 branch; retarget it to `main` if GitHub doesn't after #1 merges)
+- [x] `enquiry_received`, `enquiry_received_course`, `enquiry_followup` approved (Utility, `en`, made by hand in WhatsApp Manager); code matches them
+- [ ] Meta: developer app → `WHATSAPP_APP_SECRET`; system user token → `WHATSAPP_ACCESS_TOKEN`; IDs + `WHATSAPP_VERIFY_TOKEN` in Render (WHATSAPP_SETUP Steps 1–3)
+- [ ] Number verify + register with PIN (Step 5); display name "Webigeeks" approved
+- [ ] Webhook + fields (Step 6), payment method (Step 7), then `submit-templates website_enquiry_generic staff_new_enquiry_alert` and `sync-templates` (Step 8)
+- [ ] `SMS_FORWARDER_TOKEN` in Render + forwarder app rule + `justdial-senders <ID>` (LEAD_CAPTURE_SETUP A1–A4)
+- [ ] Gmail API: Cloud project, consent screen **published to production**, OAuth client, refresh token → `GMAIL_*` in Render (B1–B4)
+
+**Blocks finishing M2 (parsers) and M3:**
+- [ ] 5–10 real Justdial lead SMS, with the sender ID (mask digits if you like, keep the exact layout)
+- [ ] 3–5 Justdial instant emails ("Show original" text or `.eml`), ideally one matching an SMS
+- [ ] Name of the SMS-forwarder app (to document its exact placeholders)
 - [ ] `ANTHROPIC_API_KEY` in Render (M3)
 - [ ] FAQ answers: batch timings, demo days/times, EMI/AutoPay options, address + directions, certificates, placement-assistance wording
 - [ ] Demo slot schedule (days, times, seats per slot, who runs each)
 
-**Milestones:** M1 foundation ✅ (local) · M2 lead capture · M3 AI agent · M4 admin/counsellor UI · M5 doc-keeper agent + hooks
+**Then (engineering):**
+- [ ] Write `parseJustdialSms` / `parseJustdialEmail` against the samples + one test per sample (`tests/fixtures/justdial/`)
+- [x] Basic WhatsApp chat view (read, reply, templates, unread, takeover), moved into M2 (2026-12-02)
+- [ ] Check on a real phone once WhatsApp is live: open a chat from the notification, reply, send a template, toggle takeover
+- [ ] Check `trust proxy` (all visitors may share one rate-limit bucket behind Render/Vercel)
+- [ ] M3 AI agent · M4 admin/counsellor UI (FAQ editor, demo slots, templates page, settings, analytics; a "send intro" button for staff-typed enquiries; inbound-leads review page) · M5 doc-keeper
+
+**Milestones:** M1 ✅ (local) · M2 ✅ except the parsers (local) · M3 · M4 · M5
+
 
 > Open work as of end of **2026-08-26 night → 2026-08-27** session. Full context for
 > everything here lives in `ROADMAP.md` under "Ads LP shipped to production, and the

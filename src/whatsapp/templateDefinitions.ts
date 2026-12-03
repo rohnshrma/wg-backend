@@ -1,23 +1,35 @@
 import type { TemplateCategory } from '../models/WhatsAppTemplate';
 
 /**
- * The message templates this system needs. Seeded into the WhatsAppTemplate
- * collection (status LOCAL), then submitted to Meta from the admin API or
- * the setup script. Meta reviews each one and may change the category.
+ * The message templates this system uses. Seeded into the WhatsAppTemplate
+ * collection (status LOCAL); `sync-templates` then matches them by name +
+ * language to what exists at Meta, and `submit-templates` submits only the
+ * ones Meta doesn't have yet.
+ *
+ * The three `enquiry_*` templates were created by hand in WhatsApp Manager
+ * and are APPROVED as Utility (2026-12-02). Their names, bodies, variables
+ * and buttons here must match Meta exactly: Meta rejects a send whose
+ * parameter count differs from the approved template.
+ *
+ * Why the wording is so plain: Meta's pre-check classed a course picker,
+ * "fees" and "Book free demo" as MARKETING. So the template only confirms
+ * the enquiry and offers "Get details"; any reply (or that button) opens the
+ * 24-hour window, and the course question, timings, fees and demo offer
+ * happen there, free-form.
  *
  * Rules for every template here (see the task brief):
  *  - sent only to people who enquired; never cold outreach
  *  - no discounts, no "guaranteed placement", no false urgency
- *  - every follow-up carries a "Not interested" button (opt-out)
+ *  - every enquirer-facing template carries a "Stop messages" button (opt-out)
  *
- * Category note: the enquiry replies are requested as UTILITY because each
- * one answers a specific enquiry the person just made. The day 1/3/7
- * follow-ups are re-engagement, which Meta classifies as MARKETING, so they
- * are requested that way up front instead of risking a rejection.
+ * Button texts are matched by the inbound handler (OPT_OUT_BUTTONS), so
+ * change them in one place only: here.
  *
- * Button texts are matched by the inbound handler (see OPT_OUT_BUTTONS and
- * the M2/M3 course routing), so change them in one place only: here.
+ * Day 1/3/7 follow-ups are held until M3; `enquiry_followup` is the only
+ * follow-up template for now.
  */
+export type TemplateParam = 'name' | 'course' | 'enquiry_date' | 'mobile' | 'received';
+
 export interface TemplateDefinition {
   name: string;
   language: string;
@@ -26,72 +38,72 @@ export interface TemplateDefinition {
   body: string;
   bodyExample: string[];
   buttons: string[];
+  /** What each {{n}} holds, in order. Drives the chat view's template form. */
+  params: TemplateParam[];
+  /** Staff-only templates (alerts) never appear in the chat view's picker. */
+  internal?: boolean;
 }
 
-export const NOT_INTERESTED_BUTTON = 'Not interested';
+export const GET_DETAILS_BUTTON = 'Get details';
+export const STOP_MESSAGES_BUTTON = 'Stop messages';
 
-export const COURSE_CHOICE_BUTTONS = [
-  'Data Analytics',
-  'Full Stack / MERN',
-  'Python',
-  'Excel / Power BI',
-  'AI / Other',
-  NOT_INTERESTED_BUTTON,
-];
+/** Template buttons that mean "opt me out" (DND). */
+export const OPT_OUT_BUTTONS = [STOP_MESSAGES_BUTTON, 'Not interested'];
+
+const ENQUIRER_BUTTONS = [GET_DETAILS_BUTTON, STOP_MESSAGES_BUTTON];
 
 export const TEMPLATE_DEFINITIONS: TemplateDefinition[] = [
   {
-    name: 'course_enquiry_generic',
+    name: 'enquiry_received',
     language: 'en',
-    purpose: 'First reply to a Justdial enquiry from a generic category (course unknown).',
+    purpose: 'First reply to a Justdial enquiry when the course/category is unknown. {{1}} name, {{2}} enquiry date.',
     category: 'UTILITY',
-    body: 'Hi {{1}}, this is Webigeeks, Sector 14 Gurugram. You enquired on Justdial for {{2}}. Which course are you interested in?',
-    bodyExample: ['Rahul', 'Computer Training Institutes'],
-    buttons: COURSE_CHOICE_BUTTONS,
+    body: 'Hi {{1}}, your enquiry made on {{2}} via Justdial has been received. Reply to this message or tap below to receive the details you requested.',
+    bodyExample: ['Rahul', '2 Dec 2026'],
+    buttons: ENQUIRER_BUTTONS,
+    params: ['name', 'enquiry_date'],
   },
   {
-    name: 'course_enquiry_specific',
+    name: 'enquiry_received_course',
     language: 'en',
-    purpose: 'First reply when the enquiry already names a course (Justdial course category, or website form).',
+    purpose: 'First reply to a Justdial enquiry when the course is known. {{1}} name, {{2}} course, {{3}} enquiry date.',
     category: 'UTILITY',
-    body: 'Hi {{1}}, this is Webigeeks, Sector 14 Gurugram. You enquired about {{2}}. Want our batch timings and fees?',
-    bodyExample: ['Rahul', 'Data Analytics'],
-    buttons: ['Yes, send details', 'Book free demo', 'Different course'],
+    body: 'Hi {{1}}, your enquiry about {{2}} made on {{3}} via Justdial has been received. Reply to this message or tap below to receive the details you requested.',
+    bodyExample: ['Rahul', 'Data Analytics', '2 Dec 2026'],
+    buttons: ENQUIRER_BUTTONS,
+    params: ['name', 'course', 'enquiry_date'],
+  },
+  {
+    name: 'enquiry_followup',
+    language: 'en',
+    purpose: 'Follow-up on a Justdial enquiry with no reply (scheduling arrives in M3). {{1}} name, {{2}} enquiry date.',
+    category: 'UTILITY',
+    body: 'Hi {{1}}, this is a follow-up on your enquiry made on {{2}} via Justdial. The details you requested are ready. Reply to this message or tap below to receive them.',
+    bodyExample: ['Rahul', '2 Dec 2026'],
+    buttons: ENQUIRER_BUTTONS,
+    params: ['name', 'enquiry_date'],
   },
   {
     name: 'website_enquiry_generic',
     language: 'en',
-    purpose: 'First reply to a website enquiry where the course is unclear.',
+    purpose: 'First reply to a website enquiry. {{1}} name, {{2}} enquiry date.',
     category: 'UTILITY',
-    body: 'Hi {{1}}, this is Webigeeks, Sector 14 Gurugram. You enquired on our website. Which course are you interested in?',
-    bodyExample: ['Rahul'],
-    buttons: COURSE_CHOICE_BUTTONS,
+    body: 'Hi {{1}}, your enquiry made on {{2}} via our website has been received. Reply to this message or tap below to receive the details you requested.',
+    bodyExample: ['Rahul', '2 Dec 2026'],
+    buttons: ENQUIRER_BUTTONS,
+    params: ['name', 'enquiry_date'],
   },
   {
-    name: 'enquiry_followup_day1',
+    // To staff, not enquirers. A template (not free-form) because staff
+    // phones are almost never inside a 24-hour window with our number.
+    name: 'staff_new_enquiry_alert',
     language: 'en',
-    purpose: 'Follow-up 1 day after the first message, if there has been no reply.',
-    category: 'MARKETING',
-    body: 'Hi {{1}}, Webigeeks here, following up on your enquiry about {{2}}. Would you like the batch timings, or a free demo class first?',
-    bodyExample: ['Rahul', 'Data Analytics'],
-    buttons: ['Send details', 'Book free demo', NOT_INTERESTED_BUTTON],
-  },
-  {
-    name: 'enquiry_followup_day3',
-    language: 'en',
-    purpose: 'Follow-up 3 days after the first message, if there has been no reply.',
-    category: 'MARKETING',
-    body: 'Hi {{1}}, if you are still exploring {{2}}, you can attend a free demo class at Webigeeks, Sector 14 Gurugram, before deciding anything. Shall we book one for you?',
-    bodyExample: ['Rahul', 'Data Analytics'],
-    buttons: ['Book free demo', 'Send details', NOT_INTERESTED_BUTTON],
-  },
-  {
-    name: 'enquiry_followup_day7',
-    language: 'en',
-    purpose: 'Last follow-up, 7 days after the first message. No further automatic messages after this.',
-    category: 'MARKETING',
-    body: 'Hi {{1}}, this is our last check-in about {{2}}. If you want details or a free demo later, just reply here any time. Thank you, Webigeeks.',
-    bodyExample: ['Rahul', 'Data Analytics'],
-    buttons: ['Book free demo', NOT_INTERESTED_BUTTON],
+    purpose: 'Alert to the staff alert numbers when a new enquiry arrives, or a Justdial email has no matching SMS. {{1}} name, {{2}} mobile, {{3}} course, {{4}} channel + time.',
+    category: 'UTILITY',
+    body: 'New enquiry: {{1}}, {{2}}, course {{3}}, received {{4}}. Open the CRM to respond.',
+    bodyExample: ['Rahul Sharma', '9812345678', 'Data Analytics', 'via Justdial, 2 Dec 2026 7:42 pm'],
+    buttons: [],
+    params: ['name', 'mobile', 'course', 'received'],
+    internal: true,
   },
 ];

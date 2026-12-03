@@ -109,30 +109,36 @@ WHATSAPP_PIN=xxxxxx node dist/scripts/whatsappSetup.js register   # your 6-digit
 
 WhatsApp Manager → **Payment settings**: add the card or payment method. Business-initiated templates (every first message and follow-up) are billed per message. Replies inside the 24-hour customer-service window are not billed as templates.
 
-## Step 8: Submit the templates
+## Step 8: Templates
+
+Three templates were created by hand in WhatsApp Manager and are **approved (Utility, English `en`)**. The code in `src/whatsapp/templateDefinitions.ts` matches them word for word. **Don't recreate them.**
+
+| Template | Variables | Buttons | Used for |
+|---|---|---|---|
+| `enquiry_received` | name, enquiry date | Get details / Stop messages | first reply, Justdial, course unknown |
+| `enquiry_received_course` | name, course, enquiry date | Get details / Stop messages | first reply, Justdial, course known |
+| `enquiry_followup` | name, enquiry date | Get details / Stop messages | follow-up (scheduling arrives in M3) |
+| `website_enquiry_generic` | name, enquiry date | Get details / Stop messages | first reply, website. **Submit this one** |
+| `staff_new_enquiry_alert` | name, mobile, course, "via …, date time" | none | alert to staff numbers. **Submit this one** |
+
+After deploying, submit only the two new ones. The command syncs with Meta first, so nothing that already exists there is ever submitted twice:
 
 ```bash
-node dist/scripts/whatsappSetup.js submit-templates
+node dist/scripts/whatsappSetup.js submit-templates website_enquiry_generic staff_new_enquiry_alert
 ```
 
-This submits all six, which the inbound handler and later milestones depend on:
-
-| Template | Requested category | Used for |
-|---|---|---|
-| `course_enquiry_generic` | Utility | first reply, Justdial generic category |
-| `course_enquiry_specific` | Utility | first reply when the course is known |
-| `website_enquiry_generic` | Utility | first reply to a website enquiry |
-| `enquiry_followup_day1` | Marketing | no reply after 1 day |
-| `enquiry_followup_day3` | Marketing | no reply after 3 days |
-| `enquiry_followup_day7` | Marketing | last check-in, day 7 |
-
-- **Why the follow-ups are Marketing:** they re-engage someone who hasn't replied, which Meta classes as marketing. Requesting Utility for them would most likely just get them reclassified or rejected.
-- Meta may also reclassify the first-reply templates as Marketing. When it does, our database updates automatically from the `template_category_update` webhook.
-- Approval usually takes minutes to a day. Statuses update by webhook, or pull them manually:
+- **Why the wording is so plain:** Meta's pre-check classed a course picker, "fees" and "Book free demo" as Marketing. So the templates only confirm the enquiry. Any reply, or the "Get details" button, opens the 24-hour window, and the course question, timings, fees and demo offer happen there, free-form.
+- **"Stop messages"** sets Do Not Disturb on that enquirer. Nothing is ever sent to them again.
+- **Variables must match.** If a template's `{{n}}` count at Meta differs from the code, every send of it fails. Change the wording in WhatsApp Manager only by recreating the template and updating the code to match.
+- **Language is `en`.** If a template is ever created as English (US), `en_US`, it won't match.
+- Day 1/3/7 follow-ups are on hold until M3.
+- Approval usually takes minutes to a day. Statuses update by webhook, or pull them (this also confirms the three hand-made ones show `APPROVED`):
 
 ```bash
 node dist/scripts/whatsappSetup.js sync-templates
 ```
+
+Any template listed under `unknownAtMeta` exists at Meta but not in the code (or has a different name or language). Check it before relying on it.
 
 ## Step 9: Test on your own phone, then switch on
 
@@ -141,7 +147,7 @@ WhatsApp starts **switched off** (nothing is sent) until you turn it on.
 ```bash
 node dist/scripts/whatsappSetup.js alert-numbers 918766367815
 node dist/scripts/whatsappSetup.js switch on
-node dist/scripts/whatsappSetup.js test-template course_enquiry_specific 918766367815 Rohan "Data Analytics"
+node dist/scripts/whatsappSetup.js test-template enquiry_received_course 918766367815 Rohan "Data Analytics" "2 Dec 2026"
 ```
 
 To stop everything instantly at any time:
@@ -157,7 +163,7 @@ The M4 admin UI will have the same switch.
 ## How it behaves (M1)
 
 - **Incoming message:** stored in `MessageLog` (inbound), opens the 24-hour window, linked to the enquiry with the same mobile, and the enquiry owner gets an in-app notification (admins, if there's no enquiry).
-- **STOP / "Not interested"** (text in English, Hinglish or Hindi, or the template button): the contact is opted out and every enquiry on that mobile gets Do Not Disturb. Nothing is ever sent to that number again (no confirmation either), and email to the enquiry's address is blocked too. Meta error `131050` ("user stopped marketing messages") does the same.
+- **STOP / "Not interested"** (text in English, Hinglish or Hindi), or the **"Stop messages"** template button: the contact is opted out and every enquiry on that mobile gets Do Not Disturb. Nothing is ever sent to that number again (no confirmation either), and email to the enquiry's address is blocked too. Meta error `131050` ("user stopped marketing messages") does the same.
 - **Free-form messages** are only sent inside the 24-hour window. Outside it, they're refused and logged as `outside_window`; send a template instead.
 - **Templates** are sent only when they're `APPROVED` in our database.
 - **Every send** passes Do Not Disturb, the master switch and the credentials check, and is logged in `MessageLog`, including blocked ones (`suppressed` = DND, `failed` with a reason otherwise). Delivered/read receipts update that row.

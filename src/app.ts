@@ -9,8 +9,12 @@ import hpp from 'hpp';
 import env from './config/env';
 import passport from './config/passport';
 import errorHandler from './middleware/errorHandler';
-import { apiLimiter } from './middleware/rateLimiter';
+import { apiLimiter, chatPollLimiter } from './middleware/rateLimiter';
 import routes from './routes';
+import { registerWhatsAppEnquiryHandler } from './services/whatsappEnquiryHandler';
+
+// Inbound WhatsApp → enquiry creation / course capture (see the service).
+registerWhatsAppEnquiryHandler();
 
 const app = express();
 
@@ -102,7 +106,7 @@ if (env.NODE_ENV === 'development') {
 }
 
 // Rate limiting
-app.use('/api', apiLimiter);
+app.use('/api', chatPollLimiter, apiLimiter);
 
 // Health check
 app.get('/health', (_req, res) => {

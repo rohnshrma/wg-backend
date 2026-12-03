@@ -32,6 +32,7 @@ export interface IMessageLog extends Document {
   failedAt?: Date;
   pricingCategory?: string; // utility / marketing / service / authentication
   enquiryId?: mongoose.Types.ObjectId;
+  sentBy?: mongoose.Types.ObjectId; // staff user, for messages typed in the chat view
   createdAt: Date;
 }
 
@@ -54,12 +55,17 @@ const messageLogSchema = new Schema<IMessageLog>(
     failedAt: Date,
     pricingCategory: String,
     enquiryId: { type: Schema.Types.ObjectId, ref: 'Enquiry' },
+    sentBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
 messageLogSchema.index({ to: 1, createdAt: -1 });
 messageLogSchema.index({ enquiryId: 1, createdAt: 1 });
+// Chat view: a WhatsApp thread is looked up by number as well as by enquiry
+// (the very first message of a WhatsApp-initiated chat predates its enquiry).
+messageLogSchema.index({ channel: 1, from: 1, createdAt: -1 });
+messageLogSchema.index({ channel: 1, to: 1, createdAt: -1 });
 // Meta's message IDs are globally unique, so this doubles as the dedupe key
 // for webhook redeliveries of the same inbound message.
 messageLogSchema.index(
@@ -84,6 +90,7 @@ export type MessageLogEntry = {
   templateName?: string;
   deliveryStatus?: DeliveryStatus;
   enquiryId?: mongoose.Types.ObjectId | string;
+  sentBy?: mongoose.Types.ObjectId | string;
 };
 
 /**

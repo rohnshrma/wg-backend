@@ -20,6 +20,17 @@ export const lastTenDigits = (phone: string): string | null => {
 };
 
 /**
+ * The 10-digit Indian mobile for a WhatsApp ID, or null for any other
+ * country. WhatsApp IDs are full international numbers, so "last 10 digits"
+ * is NOT safe here: UK 447700900123 ends in 7700900123, a valid-looking
+ * Indian mobile that belongs to someone else.
+ */
+export const indianMobileFromWaId = (waId: string): string | null => {
+  const digits = String(waId || '').replace(/\D/g, '');
+  return /^91[6-9]\d{9}$/.test(digits) ? digits.slice(2) : null;
+};
+
+/**
  * Do Not Disturb is absolute: once someone is muted, nothing at all is
  * emailed or WhatsApped to them (reminders, receipts, notices, enquiry
  * follow-ups, anything) until an admin unmutes. It's enforced here, at the
@@ -57,10 +68,13 @@ export const isRecipientMuted = async (
     const pattern = phoneSuffixPattern(to);
     const last10 = lastTenDigits(to);
     if (!pattern || !last10) return false;
+    const digits = to.replace(/\D/g, '');
+    // Last-10-digit matching can over-match a foreign number onto an Indian
+    // one. Here that only ever suppresses more, which is the safe direction.
     const [studentMuted, enquiryMuted, optedOut] = await Promise.all([
       Student.exists({ studentContactNumber: { $regex: pattern }, notificationsMuted: true }),
       Enquiry.exists({ mobile: last10, doNotDisturb: true }),
-      WhatsAppContact.exists({ mobile: last10, optedOut: true }),
+      WhatsAppContact.exists({ optedOut: true, $or: [{ mobile: last10 }, { waId: digits }] }),
     ]);
     return !!(studentMuted || enquiryMuted || optedOut);
   } catch (error) {

@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { openAsBlob } from 'fs';
+import { open } from 'fs/promises';
 import type { Readable } from 'stream';
 import { getWhatsAppRuntime } from '../config/whatsapp';
 import { isRecipientMuted } from '../utils/doNotDisturb';
@@ -12,7 +14,9 @@ import { canSendFreeform, formatPhone, sendFreeformMessage, WhatsAppSendMeta, Wh
  */
 
 const MB = 1024 * 1024;
-export const MAX_ATTACHMENT_BYTES = 10 * MB;
+// WhatsApp Cloud API limits: image 5 MB, video 16 MB, document 100 MB.
+export const MAX_ATTACHMENT_BYTES = 100 * MB;
+const HEAD_BYTES = 4096; // enough to recognise every type below
 
 type MediaKind = 'image' | 'video' | 'document';
 type Signature = (b: Buffer) => boolean;
@@ -28,18 +32,19 @@ const TYPES: Record<string, { mime: string; kind: MediaKind; maxMb: number; ok: 
   jpg: { mime: 'image/jpeg', kind: 'image', maxMb: 5, ok: startsWith(0xff, 0xd8, 0xff) },
   jpeg: { mime: 'image/jpeg', kind: 'image', maxMb: 5, ok: startsWith(0xff, 0xd8, 0xff) },
   png: { mime: 'image/png', kind: 'image', maxMb: 5, ok: startsWith(0x89, 0x50, 0x4e, 0x47) },
-  mp4: { mime: 'video/mp4', kind: 'video', maxMb: 10, ok: (b) => b.toString('latin1', 4, 8) === 'ftyp' },
-  pdf: { mime: 'application/pdf', kind: 'document', maxMb: 10, ok: (b) => b.toString('latin1', 0, 5) === '%PDF-' },
-  docx: { mime: `${OOXML}.wordprocessingml.document`, kind: 'document', maxMb: 10, ok: isZip },
-  xlsx: { mime: `${OOXML}.spreadsheetml.sheet`, kind: 'document', maxMb: 10, ok: isZip },
-  pptx: { mime: `${OOXML}.presentationml.presentation`, kind: 'document', maxMb: 10, ok: isZip },
-  doc: { mime: 'application/msword', kind: 'document', maxMb: 10, ok: isOle },
-  xls: { mime: 'application/vnd.ms-excel', kind: 'document', maxMb: 10, ok: isOle },
-  ppt: { mime: 'application/vnd.ms-powerpoint', kind: 'document', maxMb: 10, ok: isOle },
-  txt: { mime: 'text/plain', kind: 'document', maxMb: 10, ok: (b) => !b.includes(0) },
+  mp4: { mime: 'video/mp4', kind: 'video', maxMb: 16, ok: (b) => b.toString('latin1', 4, 8) === 'ftyp' },
+  pdf: { mime: 'application/pdf', kind: 'document', maxMb: 100, ok: (b) => b.toString('latin1', 0, 5) === '%PDF-' },
+  docx: { mime: `${OOXML}.wordprocessingml.document`, kind: 'document', maxMb: 100, ok: isZip },
+  xlsx: { mime: `${OOXML}.spreadsheetml.sheet`, kind: 'document', maxMb: 100, ok: isZip },
+  pptx: { mime: `${OOXML}.presentationml.presentation`, kind: 'document', maxMb: 100, ok: isZip },
+  doc: { mime: 'application/msword', kind: 'document', maxMb: 100, ok: isOle },
+  xls: { mime: 'application/vnd.ms-excel', kind: 'document', maxMb: 100, ok: isOle },
+  ppt: { mime: 'application/vnd.ms-powerpoint', kind: 'document', maxMb: 100, ok: isOle },
+  txt: { mime: 'text/plain', kind: 'document', maxMb: 100, ok: (b) => !b.includes(0) },
 };
 
-export const inspectAttachment = (originalName: string, buffer: Buffer) => {
+/** `head` is the start of the file; the whole file is never read into memory. */
+export const inspectAttachment = (originalName: string, head: Buffer, size: number) => {
   const filename =
     String(originalName || '')
       .replace(/^.*[\\/]/, '')
@@ -49,12 +54,22 @@ export const inspectAttachment = (originalName: string, buffer: Buffer) => {
       .slice(-120) || 'file';
   const type = TYPES[(filename.split('.').pop() || '').toLowerCase()];
   if (!type) throw new BadRequestError('This file type can’t be sent. Use a photo (JPG/PNG), PDF, Word, Excel, PowerPoint, text or MP4 file.');
-  if (!buffer.length) throw new BadRequestError('The file is empty.');
-  if (!type.ok(buffer)) throw new BadRequestError('The file’s contents don’t match its name. It may be damaged or renamed.');
-  if (buffer.length > type.maxMb * MB) {
+  if (!size) throw new BadRequestError('The file is empty.');
+  if (!type.ok(head)) throw new BadRequestError('The file’s contents don’t match its name. It may be damaged or renamed.');
+  if (size > type.maxMb * MB) {
     throw new BadRequestError(`Too large: the limit is ${type.maxMb} MB for this kind of file.`);
   }
   return { filename, mimeType: type.mime, kind: type.kind };
+};
+
+const readHead = async (path: string): Promise<Buffer> => {
+  const handle = await open(path, 'r');
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(HEAD_BYTES), 0, HEAD_BYTES, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
 };
 
 /**
@@ -63,11 +78,11 @@ export const inspectAttachment = (originalName: string, buffer: Buffer) => {
  */
 export const sendAttachment = async (
   to: string,
-  file: { originalName: string; buffer: Buffer },
+  file: { originalName: string; path: string; size: number },
   caption: string,
   meta: WhatsAppSendMeta
 ): Promise<WhatsAppSendResult> => {
-  const { filename, mimeType, kind } = inspectAttachment(file.originalName, file.buffer);
+  const { filename, mimeType, kind } = inspectAttachment(file.originalName, await readHead(file.path), file.size);
   const waTo = formatPhone(to);
   if (await isRecipientMuted('whatsapp', waTo)) return { ok: false, reason: 'dnd' };
   const runtime = await getWhatsAppRuntime();
@@ -80,11 +95,12 @@ export const sendAttachment = async (
     const form = new FormData();
     form.append('messaging_product', 'whatsapp');
     form.append('type', mimeType);
-    form.append('file', new Blob([new Uint8Array(file.buffer)], { type: mimeType }), filename);
+    form.append('file', await openAsBlob(file.path, { type: mimeType }), filename); // streamed from disk
     const { data } = await axios.post(`${runtime.graphBase}/${runtime.phoneNumberId}/media`, form, {
       headers: { Authorization: `Bearer ${runtime.accessToken}` },
-      timeout: 60000,
+      timeout: 180000,
       maxBodyLength: Infinity,
+      maxRedirects: 0, // with redirects allowed, the whole body is kept in memory
     });
     mediaId = data?.id;
   } catch (error: any) {

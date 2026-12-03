@@ -9,6 +9,7 @@ import {
   getEnquiryStats,
 } from '../controllers/enquiry.controller';
 import {
+  checkAttachmentAllowed,
   getWhatsAppInbox,
   getWhatsAppMedia,
   getWhatsAppThread,
@@ -58,7 +59,7 @@ router.patch('/:id/stage', validate(moveStageSchema), moveEnquiryStage);
 router.get('/:id/whatsapp', getWhatsAppThread);
 router.post('/:id/whatsapp/read', markWhatsAppRead);
 router.post('/:id/whatsapp/reply', validate(replySchema), replyOnWhatsApp);
-router.post('/:id/whatsapp/attachment', receiveAttachment, sendWhatsAppAttachment);
+router.post('/:id/whatsapp/attachment', checkAttachmentAllowed, receiveAttachment, sendWhatsAppAttachment);
 router.get('/:id/whatsapp/media/:messageId', getWhatsAppMedia);
 router.post('/:id/whatsapp/template', validate(templateSendSchema), sendWhatsAppTemplate);
 router.patch('/:id/whatsapp/takeover', validate(takeoverSchema), setWhatsAppTakeover);

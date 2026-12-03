@@ -17,7 +17,7 @@ const PLACEMENT = /placement|guarante/i;
 const JOB_ASSISTANCE = {
   question: 'Do you provide job assistance?',
   answer:
-    'Yes: help with your LinkedIn and GitHub profiles, plus mock interviews on selected courses. It is assistance, not a job guarantee.',
+    'Yes, 100% job assistance: help with your LinkedIn and GitHub profiles, plus mock interviews on selected courses. It is assistance, not a job guarantee.',
 };
 const DURATIONS: Record<string, string> = {
   'ms-excel': '2 Months',
@@ -33,10 +33,10 @@ const SHORT_DESCRIPTIONS: Record<string, string> = {
 // Search-result text and long descriptions that made claims or are now wrong.
 const TEXT: Record<string, { metaTitle?: string; metaDescription?: string; fullDescription?: string }> = {
   'mern-stack-development': {
-    metaDescription: '7-month MERN Stack course in Sector-14, Gurugram or online. React, Node, MongoDB, real projects and job assistance. Batches of 15.',
+    metaDescription: '7-month MERN Stack course in Sector-14, Gurugram or online. React, Node, MongoDB, real projects and 100% job assistance. Batches of 15.',
   },
   'python-programming': {
-    metaDescription: 'Learn Python from scratch in Gurugram or online: OOP, web scraping, automation, milestone projects and job assistance.',
+    metaDescription: 'Learn Python from scratch in Gurugram or online: OOP, web scraping, automation, milestone projects and 100% job assistance.',
     fullDescription:
       'A comprehensive Python programme covering everything from setup and fundamentals to OOP, decorators, generators, web scraping and automation. Learn with hands-on projects and build a portfolio. Flask and Django are part of Python Full Stack.',
   },
@@ -84,10 +84,10 @@ export const cleanCourse = (c: Content) => {
     duration: DURATIONS[c.slug] || c.duration,
     shortDescription: SHORT_DESCRIPTIONS[c.slug] || c.shortDescription,
     ...TEXT[c.slug],
-    technologies: [...c.technologies].filter((t) => !only?.test(t)),
+    technologies: [...c.technologies].filter((t) => !only?.test(t)).flatMap((t) => (c.slug === 'sql' && t === 'MySQL' ? ['SQL Server', 'PostgreSQL'] : [t])),
     curriculum: c.curriculum
       .filter((m) => !only?.test(m.moduleTitle))
-      .map((m) => ({ moduleTitle: m.moduleTitle, topics: [...m.topics].filter((t) => !only?.test(t)) })),
+      .map((m) => ({ moduleTitle: m.moduleTitle, topics: [...m.topics].filter((t) => !only?.test(t)).map((t) => (c.slug === 'sql' ? t.replace('Setting up MySQL / MongoDB', 'Setting up SQL Server or PostgreSQL') : t)) })),
     faqs,
   };
 };

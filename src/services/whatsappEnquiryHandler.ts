@@ -8,17 +8,12 @@ import { afterEnquiryCreated, createIntakeEnquiry, NOT_DECIDED } from './enquiry
 import { InboundWhatsAppMessage, onInboundWhatsApp } from './whatsappInbound';
 import { sendFreeformMessage } from './whatsappService';
 import { isHumanTakeover } from './whatsappChatState';
-import { runAdmissionsAgent } from '../ai/agent';
-import { sendFreeformText } from './whatsappService';
+import { replyToStudent } from '../ai/agent';
 
 /** Runs the AI after the webhook has answered Meta, so Meta never retries while Claude thinks. */
 const replyWithAi = (enquiryId: string, waId: string) => {
   setImmediate(() => {
-    runAdmissionsAgent(enquiryId, waId)
-      .then(async (reply) => {
-        if (reply) await sendFreeformText(waId, reply, { enquiryId });
-      })
-      .catch((error) => console.error('[ai] agent failed', error));
+    replyToStudent(enquiryId, waId).catch((error) => console.error('[ai] agent failed', error));
   });
 };
 

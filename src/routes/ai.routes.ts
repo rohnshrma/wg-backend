@@ -10,6 +10,7 @@ import Enquiry from '../models/Enquiry';
 import AiUsage from '../models/AiUsage';
 import { getWhatsAppSettings } from '../models/WhatsAppSettings';
 import { monthKey, spentThisMonthInr } from '../services/aiBudget';
+import { mentionsFees, mentionsMoney } from '../ai/guard';
 
 const router = Router();
 
@@ -21,8 +22,8 @@ const parse = <T>(schema: z.ZodType<T>, body: unknown): T => {
 
 const faqSchema = z.object({
   topic: z.string().trim().min(1).max(80),
-  question: z.string().trim().min(1).max(500),
-  answer: z.string().trim().min(1).max(2000).refine((a) => !/₹|\brs\.?\s*\d|\bfee/i.test(a), 'FAQ answers must not mention fees'),
+  question: z.string().trim().min(1).max(500).refine((q) => !mentionsMoney(q), 'FAQ questions must not contain prices'),
+  answer: z.string().trim().min(1).max(2000).refine((a) => !mentionsFees(a), 'FAQ answers must not mention fees, prices, discounts or EMI'),
   isActive: z.boolean().optional(),
 });
 

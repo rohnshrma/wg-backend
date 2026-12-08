@@ -3,9 +3,12 @@ import { getWhatsAppSettings } from '../models/WhatsAppSettings';
 import env from '../config/env';
 
 // USD per million tokens. Re-check https://www.anthropic.com/pricing before go-live.
+// Cache writes cost 1.25x input. An unknown model is priced like the dearest one,
+// so the monthly cap errs on the safe side.
 const PRICES: Record<string, { input: number; output: number; cacheRead: number }> = {
   'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1 },
+  'claude-opus-5-5': { input: 5, output: 25, cacheRead: 0.5 },
 };
 
 export const monthKey = (d = new Date()): string => d.toISOString().slice(0, 7);
@@ -33,12 +36,13 @@ export const aiAllowed = async (): Promise<{ ok: true } | { ok: false; reason: A
 export const recordUsage = async (
   enquiryId: string,
   model: string,
-  usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null }
+  usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }
 ): Promise<void> => {
   const s = await getWhatsAppSettings();
-  const p = PRICES[model] ?? PRICES['claude-sonnet-5-5'];
+  const p = PRICES[model] ?? PRICES['claude-opus-5-5'];
   const cacheRead = usage.cache_read_input_tokens ?? 0;
-  const usd = (usage.input_tokens * p.input + usage.output_tokens * p.output + cacheRead * p.cacheRead) / 1e6;
+  const cacheWrite = usage.cache_creation_input_tokens ?? 0;
+  const usd = (usage.input_tokens * p.input + cacheWrite * p.input * 1.25 + usage.output_tokens * p.output + cacheRead * p.cacheRead) / 1e6;
   await AiUsage.create({
     enquiryId,
     modelName: model,

@@ -17,6 +17,7 @@ import userRoutes from './user.routes';
 import webhookRoutes from './webhook.routes';
 import whatsappRoutes from './whatsapp.routes';
 import inboundRoutes from './inbound.routes';
+import aiRoutes from './ai.routes';
 
 const router = Router();
 
@@ -38,5 +39,6 @@ router.use('/users', userRoutes);
 router.use('/webhooks', webhookRoutes);
 router.use('/whatsapp', whatsappRoutes);
 router.use('/inbound', inboundRoutes);
+router.use('/ai', aiRoutes);
 
 export default router;

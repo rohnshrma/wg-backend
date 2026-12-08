@@ -65,6 +65,9 @@ const envSchema = z
     // 503 / stays idle, the server boots regardless.
     // Shared secret the SMS-forwarder phone sends with every SMS it POSTs.
     SMS_FORWARDER_TOKEN: z.string().default(''),
+    ANTHROPIC_API_KEY: z.string().optional(),
+    AI_ROUTINE_MODEL: z.string().default('claude-haiku-5-5'),
+    AI_STRONG_MODEL: z.string().default('claude-sonnet-5-5'),
     // Read-only Gmail API access to the inbox Justdial's instant emails land in.
     GMAIL_CLIENT_ID: z.string().default(''),
     GMAIL_CLIENT_SECRET: z.string().default(''),

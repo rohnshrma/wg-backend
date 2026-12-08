@@ -81,6 +81,10 @@ export interface IEnquiry extends Document {
     lastMessageDirection?: 'inbound' | 'outbound';
     lastReadAt?: Date;
     humanTakeover?: { active: boolean; by?: mongoose.Types.ObjectId; at?: Date };
+    aiPaused?: boolean;
+    handoffReason?: string;
+    followUpsSent?: number;
+    lastFollowUpAt?: Date;
   };
   owner: mongoose.Types.ObjectId;
   createdBy: mongoose.Types.ObjectId;
@@ -184,6 +188,10 @@ const enquirySchema = new Schema<IEnquiry>(
         by: { type: Schema.Types.ObjectId, ref: 'User' },
         at: Date,
       },
+      aiPaused: { type: Boolean, default: false },
+      handoffReason: String,
+      followUpsSent: { type: Number, default: 0 },
+      lastFollowUpAt: Date,
     },
     owner: {
       type: Schema.Types.ObjectId,

@@ -38,6 +38,39 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## WhatsApp + AI admissions desk — M3 AI agent, pen test, M4 analytics (2026-12-08)
+
+**Branches and PRs (none merged, waiting for Rohan's OK):** backend PR #7 `feat/m3-ai-agent` → backend PR #8 `feat/m4-response-analytics` (stacked on #7, with #7 merged in) → frontend PR #6 `feat/m4-ai-admin`. Merge in that order.
+
+**M3 agent (`1b39a4f`), ships switched off (`aiEnabled: false`).** Replies only to typed messages from known enquirers. Stays quiet on DND, takeover, handoff, admitted/cancelled, switch off, no key, or cap reached. Never sees fees. Hands off on fee pressure, complaints or "talk to a person". Day 1/3/7 follow-ups reuse the approved `enquiry_followup` template. `/api/ai` admin endpoints for FAQ, demo slots, switch/cap, usage, hand back. Files: `src/ai/{agent,prompt,tools}.ts`, `src/services/aiBudget.ts`, `src/jobs/enquiryFollowUps.ts`, models `AiUsage`, `DemoSlot`, `FaqEntry`, `src/routes/ai.routes.ts`. Tests: `tests/aiAgent.test.ts` (15).
+
+**Chat thread (`75991cf`):** the thread response includes the AI handoff state, so the chat page can show the hand-back banner.
+
+**Pen test (`4c8232e`).** `tests/aiPenTest.test.ts`: 53 attack tests that run a scripted Claude, often playing a hijacked model, against the real webhook, DB and send layer. No API key needed. The first M3 code failed 22; all fixed:
+- New `src/ai/guard.ts` checks every reply in code before sending. Money amounts (₹, Rs, INR, 45k, /-, hazaar, Hindi, % off, EMI) and job or salary promises are held back; the chat goes to a person and the student gets a safe line. Reason: the prompt alone can't be trusted if the model is tricked.
+- Student text is fenced in `<student_message>`, and a student can't close the tag.
+- One run per chat at a time; a burst of messages gets one combined reply. **The lock is in memory: correct only with one Render instance.**
+- Over 30 Claude calls in an hour on one chat: handed to a person.
+- Monthly cap re-checked before every Claude call; cache writes costed; unknown models priced as the dearest.
+- Takeover, DND, stage and pause re-checked after Claude answers, before sending.
+- Tool limits: 8 tool calls per reply, 1 brochure per reply, same brochure not twice a day; stuck loops hand off.
+- `book_demo`: one upcoming demo per student; no past, within-2-hour or inactive slots.
+- `update_enquiry`: never overwrites staff notes, a set course, education or working status.
+- FAQ API rejects fee talk in many forms (INR, /-, 15k, फीस, EMI, discount, cost, price, scholarship).
+- Claude client: 30 s timeout, 1 retry; replies capped at 1,200 characters.
+
+Backend suite on `feat/m3-ai-agent`: 352/352.
+
+**M4 Response analytics (PR #8):** `GET /api/analytics/response?days=30` (admin only). Per enquiry source: median time to first WhatsApp reply, share replied to, share that replied back, demos booked and attended, admissions. Also messages by Meta category and AI spend this month against the cap. Failed or DND-suppressed sends don't count as a reply. 2 new tests; 301/301 before #7 was merged in.
+
+**Open:**
+- Real model behaviour is untested (needs `ANTHROPIC_API_KEY` in Render). Try it before switching on.
+- Move the per-chat lock to MongoDB before running more than one instance.
+- M3: demo reminders (day before / 2 h before).
+- M4: FAQ inline edit, templates status page, "send intro" button, inbound-leads review.
+
+**M5 (doc-keeper)** lives in the workspace-root `.claude/` (agent, prompt log to `docs/PROMPTS/`, Stop hook). Not in git.
+
 ## WhatsApp chat attachments + go-live (2026-12-03)
 
 **Live since 2026-12-03:** M1 and M2 merged and deployed, webhook verified, Meta app published, all 5 templates approved, sending switched on. (Notes below that say "not pushed" or "not merged" are out of date.)

@@ -38,6 +38,9 @@ export interface IWhatsAppSettings extends Document {
   // Justdial category -> course. A category not listed is "generic" and gets
   // the generic which-course template.
   justdialCategoryMap: { category: string; course: string }[];
+  aiEnabled: boolean;
+  aiMonthlyCapInr: number;
+  usdToInr: number;
   updatedBy?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -64,6 +67,9 @@ const whatsAppSettingsSchema = new Schema<IWhatsAppSettings>(
       ],
       default: () => DEFAULT_JUSTDIAL_CATEGORY_MAP.map((m) => ({ ...m })),
     },
+    aiEnabled: { type: Boolean, default: false },
+    aiMonthlyCapInr: { type: Number, default: 1000, min: 0 },
+    usdToInr: { type: Number, default: 85, min: 1 },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }

@@ -3,6 +3,7 @@ import { runInstallmentReminders } from './installmentReminders';
 import { sweepFirstContacts } from '../services/enquiryIntake';
 import { pollJustdialEmails } from '../services/gmailWatcher';
 import { alertMissingSms } from '../services/justdialIntake';
+import { runEnquiryFollowUps } from './enquiryFollowUps';
 
 const safely = (name: string, fn: () => Promise<unknown>) => () => {
   fn().catch((error) => console.error(`[jobs] ${name} failed:`, error));
@@ -24,6 +25,9 @@ export const registerJobs = (): void => {
 
   // Justdial email with no matching SMS after 30 minutes → forwarder phone may be off.
   cron.schedule('*/5 * * * *', safely('justdialMissingSms', alertMissingSms));
+
+  // Day 1/3/7 follow-ups. Render runs in UTC: 05:30 UTC = 11:00 IST.
+  cron.schedule('30 5 * * *', safely('enquiryFollowUps', runEnquiryFollowUps));
 
   console.log(
     '⏰ Scheduled jobs registered (installment reminders 9:00; first-contact sweeper 1m; Justdial Gmail 2m; missing-SMS check 5m)'

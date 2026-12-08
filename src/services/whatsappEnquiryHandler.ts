@@ -8,6 +8,14 @@ import { afterEnquiryCreated, createIntakeEnquiry, NOT_DECIDED } from './enquiry
 import { InboundWhatsAppMessage, onInboundWhatsApp } from './whatsappInbound';
 import { sendFreeformMessage } from './whatsappService';
 import { isHumanTakeover } from './whatsappChatState';
+import { replyToStudent } from '../ai/agent';
+
+/** Runs the AI after the webhook has answered Meta, so Meta never retries while Claude thinks. */
+const replyWithAi = (enquiryId: string, waId: string) => {
+  setImmediate(() => {
+    replyToStudent(enquiryId, waId).catch((error) => console.error('[ai] agent failed', error));
+  });
+};
 
 /**
  * M2 behaviour for inbound WhatsApp messages (the AI agent replaces the
@@ -69,6 +77,11 @@ const handleKnownEnquirer = async (msg: InboundWhatsAppMessage, enquiry: IEnquir
     const applied = isUndecided(enquiry.course);
     if (applied) await Enquiry.updateOne({ _id: enquiry._id }, { $set: { course: choice } });
     if (!quiet) await sendFreeformMessage(msg.waId, { type: 'text', text: { body: counsellorWillReply(applied ? choice : enquiry.course) } }, { enquiryId: enquiry._id });
+    return;
+  }
+  // M3: typed messages go to the AI (it checks DND, takeover, switch and cap itself).
+  if (!quiet && !msg.buttonText && msg.text?.trim()) {
+    replyWithAi(String(enquiry._id), msg.waId);
     return;
   }
   if (!quiet && msg.buttonText && msg.buttonText.trim().toLowerCase() === GET_DETAILS_BUTTON.toLowerCase()) {

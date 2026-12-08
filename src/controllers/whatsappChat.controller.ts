@@ -198,6 +198,7 @@ export const getWhatsAppThread = asyncHandler(async (req: Request, res: Response
     window,
     unread: enquiry.whatsapp?.unread || 0,
     humanTakeover: enquiry.whatsapp?.humanTakeover || { active: false },
+    ai: { paused: Boolean(enquiry.whatsapp?.aiPaused), reason: enquiry.whatsapp?.handoffReason },
     templates,
   } });
 });

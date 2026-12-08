@@ -4,6 +4,8 @@ import FaqEntry from '../models/FaqEntry';
 import DemoSlot from '../models/DemoSlot';
 import Enquiry from '../models/Enquiry';
 import { notifyAdmins } from '../utils/notifyAdmins';
+import MessageLog from '../models/MessageLog';
+import { WORKING_STATUSES } from '../models/Enquiry';
 import { sendFreeformMessage } from '../services/whatsappService';
 
 const schema = (properties: Record<string, unknown>, required: string[] = []): Anthropic.Tool.InputSchema => ({
@@ -82,7 +84,13 @@ const publicCourse = (c: any) => ({
 export interface ToolContext {
   enquiryId: string;
   waId: string; // the student's WhatsApp number
+  handedOff?: boolean; // set once handoff_to_human ran in this reply
+  brochuresSent?: number;
 }
+
+const NOT_DECIDED = new Set(['', 'not decided', 'other', 'not sure', 'free career counseling', 'free career counselling']);
+const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, max);
+const MIN_NOTICE_MS = 2 * 3600e3; // no booking less than 2 hours ahead
 
 export const runTool = async (name: string, input: any, ctx: ToolContext): Promise<string> => {
   switch (name) {
@@ -122,10 +130,14 @@ export const runTool = async (name: string, input: any, ctx: ToolContext): Promi
     }
 
     case 'book_demo': {
+      // One upcoming demo per student: a hijacked model can't fill every slot.
+      const existing = await DemoSlot.findOne({ 'bookings.enquiryId': ctx.enquiryId, startsAt: { $gt: new Date() } }).lean();
+      if (existing) return `Already booked for ${ist(existing.startsAt)}. To change it, tell the student a counsellor will help and call handoff_to_human.`;
       const slot = await DemoSlot.findOneAndUpdate(
         {
           _id: String(input?.slotId ?? ''),
           isActive: true,
+          startsAt: { $gt: new Date(Date.now() + MIN_NOTICE_MS) },
           'bookings.enquiryId': { $ne: ctx.enquiryId },
           $expr: { $lt: [{ $size: '$bookings' }, '$seats'] },
         },
@@ -134,7 +146,7 @@ export const runTool = async (name: string, input: any, ctx: ToolContext): Promi
       ).catch(() => null);
       if (!slot) return 'That slot is full or invalid. Offer another one.';
       const enquiry = await Enquiry.findById(ctx.enquiryId);
-      if (enquiry && enquiry.stage !== 'demo_scheduled') {
+      if (enquiry && ['new_enquiry', 'follow_up', 'demo_done'].includes(enquiry.stage)) {
         enquiry.stageHistory.push({
           fromStage: enquiry.stage,
           toStage: 'demo_scheduled',
@@ -152,6 +164,13 @@ export const runTool = async (name: string, input: any, ctx: ToolContext): Promi
     case 'send_brochure': {
       const b = BROCHURES.find((x) => x.match.test(String(input?.course ?? '')));
       if (!b) return 'No brochure for that course yet. Say a counsellor will share the details, then hand off.';
+      // At most one brochure per reply, and the same one not twice in a day.
+      if (ctx.brochuresSent) return 'A brochure was already sent in this reply.';
+      const dayAgo = new Date(Date.now() - 86400e3);
+      if (await MessageLog.exists({ enquiryId: ctx.enquiryId, messageType: 'document', status: 'sent', preview: { $regex: escapeRx(b.filename) }, createdAt: { $gt: dayAgo } })) {
+        return 'This brochure was already sent today. Do not send it again.';
+      }
+      ctx.brochuresSent = (ctx.brochuresSent ?? 0) + 1;
       const sent = await sendFreeformMessage(
         ctx.waId,
         { type: 'document', document: { link: b.url, filename: b.filename } },
@@ -161,14 +180,26 @@ export const runTool = async (name: string, input: any, ctx: ToolContext): Promi
     }
 
     case 'update_enquiry': {
-      const set: Record<string, unknown> = {};
-      for (const k of ['course', 'education', 'workingStatus']) if (input?.[k]) set[k] = String(input[k]).slice(0, 200);
-      const notes = [
-        input?.preferredBatch && `Preferred batch: ${input.preferredBatch}`,
-        input?.startDate && `Wants to start: ${input.startDate}`,
-      ].filter(Boolean);
-      if (notes.length) set.remarks = notes.join('; ').slice(0, 1000);
-      if (Object.keys(set).length) await Enquiry.updateOne({ _id: ctx.enquiryId }, { $set: set });
+      const enquiry = await Enquiry.findById(ctx.enquiryId);
+      if (!enquiry) return 'Enquiry not found.';
+      const notes: string[] = [];
+      const course = clean(input?.course, 80);
+      // Only fill a course nobody has set; a change of mind is noted for the counsellor instead.
+      if (course && NOT_DECIDED.has(String(enquiry.course || '').trim().toLowerCase())) enquiry.course = course;
+      else if (course && course.toLowerCase() !== String(enquiry.course).toLowerCase()) notes.push(`Also asked about: ${course}`);
+      const education = clean(input?.education, 120);
+      if (education && !enquiry.education) enquiry.education = education;
+      if ((WORKING_STATUSES as readonly string[]).includes(input?.workingStatus) && !enquiry.workingStatus) enquiry.workingStatus = input.workingStatus;
+      const batch = clean(input?.preferredBatch, 100);
+      const start = clean(input?.startDate, 100);
+      if (batch) notes.push(`Preferred batch: ${batch}`);
+      if (start) notes.push(`Wants to start: ${start}`);
+      // Staff notes are kept: the AI only appends a dated line.
+      if (notes.length) {
+        const line = `[AI ${new Date().toISOString().slice(0, 10)}] ${notes.join('; ')}`;
+        enquiry.remarks = (enquiry.remarks ? `${enquiry.remarks}\n${line}` : line).slice(-2000);
+      }
+      await enquiry.save();
       return 'Saved.';
     }
 
@@ -176,6 +207,7 @@ export const runTool = async (name: string, input: any, ctx: ToolContext): Promi
       const reason = String(input?.reason ?? 'unsure').slice(0, 300);
       const summary = String(input?.summary ?? '').slice(0, 1000);
       await Enquiry.updateOne({ _id: ctx.enquiryId }, { $set: { 'whatsapp.aiPaused': true, 'whatsapp.handoffReason': reason } });
+      ctx.handedOff = true;
       await notifyAdmins('AI handed a WhatsApp chat to you', `${reason}\n${summary}`, `/admin/crm/whatsapp?id=${ctx.enquiryId}`);
       return 'Handed off. Tell the student in one short line that a counsellor will reply soon, then stop.';
     }

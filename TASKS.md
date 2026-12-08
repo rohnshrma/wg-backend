@@ -2,38 +2,41 @@
 
 ## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
 
-Built in the `_wt/backend` + `_wt/frontend` worktrees. M1 and M2 **merged, deployed and switched on** (2026-12-03). Attachments: `feat/whatsapp-attachments`, PRs open. Every push to `main` needs his explicit OK:
-- **M1 foundation**: `feat/whatsapp-m1-foundation` (backend). Runbook: `docs/WHATSAPP_SETUP.md`.
-- **M2 lead capture**: `feat/whatsapp-m2-lead-capture` (backend, stacked on M1; frontend off `origin/main`). Runbook: `docs/LEAD_CAPTURE_SETUP.md`.
+Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
 
-See `ROADMAP.md` "WhatsApp + AI admissions desk — M1" / "— M2".
+**2026-12-08 — waiting on Rohan's OK to merge, in this order:**
+- [ ] Backend PR #7 `feat/m3-ai-agent` (M3 agent, off by default; pen-test fixes; 352/352)
+- [ ] Backend PR #8 `feat/m4-response-analytics` (stacked on #7)
+- [ ] Frontend PR #6 `feat/m4-ai-admin` (AI Desk, hand back, Response & WhatsApp analytics; 72/72)
 
-**Waiting on Rohan (blocks real-world verification):**
-- [x] OK to push: PR #1 (M1) and PR #2 (M2, backend + frontend) opened 2026-12-02
-- [ ] Review + merge PR #1, then PR #2 (backend PR #2 is based on the M1 branch; retarget it to `main` if GitHub doesn't after #1 merges)
-- [x] `enquiry_received`, `enquiry_received_course`, `enquiry_followup` approved (Utility, `en`, made by hand in WhatsApp Manager); code matches them
-- [ ] Meta: developer app → `WHATSAPP_APP_SECRET`; system user token → `WHATSAPP_ACCESS_TOKEN`; IDs + `WHATSAPP_VERIFY_TOKEN` in Render (WHATSAPP_SETUP Steps 1–3)
-- [ ] Number verify + register with PIN (Step 5); display name "Webigeeks" approved
-- [ ] Webhook + fields (Step 6), payment method (Step 7), then `submit-templates website_enquiry_generic staff_new_enquiry_alert` and `sync-templates` (Step 8)
-- [ ] `SMS_FORWARDER_TOKEN` in Render + forwarder app rule + `justdial-senders <ID>` (LEAD_CAPTURE_SETUP A1–A4)
-- [ ] Gmail API: Cloud project, consent screen **published to production**, OAuth client, refresh token → `GMAIL_*` in Render (B1–B4)
+**After merge, before switching the AI on:**
+- [ ] `ANTHROPIC_API_KEY` in Render
+- [ ] Try the real model on a test chat (only scripted Claude has been tested)
+- [ ] Add FAQ answers and demo slots on `/admin/ai`
+- [ ] Keep Render at one instance (per-chat lock is in memory), or move the lock to MongoDB first
 
-**Blocks finishing M2 (parsers) and M3:**
+**Waiting on Rohan (blocks M2 parsers and M3 content):**
 - [ ] 5–10 real Justdial lead SMS, with the sender ID (mask digits if you like, keep the exact layout)
 - [ ] 3–5 Justdial instant emails ("Show original" text or `.eml`), ideally one matching an SMS
-- [ ] Name of the SMS-forwarder app (to document its exact placeholders)
-- [ ] `ANTHROPIC_API_KEY` in Render (M3)
-- [ ] FAQ answers: batch timings, demo days/times, EMI/AutoPay options, address + directions, certificates, placement-assistance wording
-- [ ] Demo slot schedule (days, times, seats per slot, who runs each)
+- [ ] Name of the SMS-forwarder app; `SMS_FORWARDER_TOKEN` in Render; `justdial-senders <ID>` (LEAD_CAPTURE_SETUP A1–A4)
+- [ ] Gmail API: Cloud project, consent screen **published to production**, OAuth client, refresh token → `GMAIL_*` in Render (B1–B4)
+- [ ] FAQ answers: batch timings, address + directions, certificates (no fees or EMI: the counsellor handles those)
+- [ ] Demo slot schedule (Saturday and Sunday all day is known; times, seats per slot, who runs each)
 
-**Then (engineering):**
+**Engineering:**
 - [ ] Write `parseJustdialSms` / `parseJustdialEmail` against the samples + one test per sample (`tests/fixtures/justdial/`)
-- [x] Basic WhatsApp chat view (read, reply, templates, unread, takeover), moved into M2 (2026-12-02)
-- [ ] Check on a real phone once WhatsApp is live: open a chat from the notification, reply, send a template, toggle takeover
+- [ ] Check on a real phone: open a chat from the notification, reply, send a template, toggle takeover, attachments
 - [ ] Check `trust proxy` (all visitors may share one rate-limit bucket behind Render/Vercel)
-- [ ] M3 AI agent · M4 admin/counsellor UI (FAQ editor, demo slots, templates page, settings, analytics; a "send intro" button for staff-typed enquiries; inbound-leads review page) · M5 doc-keeper
+- [ ] M3: demo reminders (day before / 2 h before)
+- [ ] M4: FAQ inline edit, templates status page, "send intro" button, inbound-leads review page
+- [x] M3 agent with 7 tools, FAQ store, demo booking, handoff, day 1/3/7 follow-ups, spend cap, kill switch (2026-12-08, PR #7)
+- [x] Pen test: 53 attack tests, 22 holes fixed, reply guard for money and job promises (2026-12-08, `4c8232e`)
+- [x] Response analytics API (2026-12-08, PR #8); AI Desk page and hand-back banner (2026-12-08, frontend PR #6)
+- [x] M5 doc-keeper in the workspace `.claude/` (2026-12-08, not in git)
+- [x] Basic WhatsApp chat view (read, reply, templates, unread, takeover), moved into M2 (2026-12-02)
+- [x] M1 and M2 merged and live; Meta app, webhook and templates done (2026-12-03)
 
-**Milestones:** M1 ✅ (local) · M2 ✅ except the parsers (local) · M3 · M4 · M5
+**Milestones:** M1 ✅ live · M2 ✅ live except the parsers · M3 built, PR #7 open · M4 part built, PRs #8 and frontend #6 open · M5 ✅ (workspace `.claude/`)
 
 
 > Open work as of end of **2026-08-26 night → 2026-08-27** session. Full context for

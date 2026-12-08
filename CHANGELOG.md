@@ -2,6 +2,21 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
+## 2026-12-08 — WhatsApp AI agent (M3, off by default) and response analytics (M4)
+
+Not merged yet: PR #7 (`feat/m3-ai-agent`), then PR #8 (`feat/m4-response-analytics`).
+
+- **New**: AI assistant that answers typed WhatsApp messages from enquirers. Ships switched off. It never sees or quotes fees, and hands the chat to a person on fee pressure, complaints or "talk to a person".
+- **New**: day 1, 3 and 7 follow-ups using the approved `enquiry_followup` template.
+- **New**: `/api/ai` admin endpoints for FAQ answers, free demo slots, the AI switch, the monthly spend limit, usage and "hand back to AI".
+- **New**: the WhatsApp chat thread says when the AI has handed a chat to a person, and why.
+- **Security (pen test)**: every AI reply is checked before sending. Money amounts and job or salary promises are held back, the chat goes to a person and the student gets a safe line.
+- **Security (pen test)**: FAQ answers that mention fees, EMI, discounts or prices are rejected.
+- **Security (pen test)**: one AI reply per chat at a time; a chat with over 30 AI calls in an hour goes to a person; the monthly limit is checked before every call.
+- **Security (pen test)**: the AI can book only one upcoming demo per student, never in the past or within 2 hours, and never overwrites staff notes.
+- **New**: `GET /api/analytics/response`: time to first WhatsApp reply, reply rates, demos and admissions by enquiry source, messages by Meta category, AI spend against the limit.
+- Tests: `aiAgent.test.ts` (15), `aiPenTest.test.ts` (53 attack tests; the first version failed 22, all fixed). 352/352.
+
 ## 2026-12-03 — Fees and claims off the public site
 
 - **Wording (owner, same day)**: "100% job assistance", never a placement or job guarantee. The SQL course uses SQL Server or PostgreSQL.

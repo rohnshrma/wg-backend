@@ -4,12 +4,12 @@
 
 Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
 
-**2026-12-08 — waiting on Rohan's OK to merge, in this order:**
-- [ ] Backend PR #7 `feat/m3-ai-agent` (M3 agent, off by default; pen-test fixes; 352/352)
-- [ ] Backend PR #8 `feat/m4-response-analytics` (stacked on #7)
-- [ ] Frontend PR #6 `feat/m4-ai-admin` (AI Desk, hand back, Response & WhatsApp analytics; 72/72)
+**2026-12-09 — waiting on Rohan's OK to merge:**
+- [ ] Frontend PR #7 `fix/website-whatsapp-to-desk` (`4d4fe15`): site WhatsApp to the desk number, "Continue on WhatsApp" after all 10 forms, clearer 24h banner, templates filtered by lead source. PR #7 open, awaiting Rohan's OK to merge.
+- [ ] After merge: submit a website form on a phone, tap "Continue on WhatsApp", check the chat lands on the enquiry and a free reply works.
+- [ ] Later (Rohan said leave it): dedicated Meta template for curriculum downloads; record which website form a lead came from.
 
-**After merge, before switching the AI on:**
+**Before switching the AI on:**
 - [ ] `ANTHROPIC_API_KEY` in Render
 - [ ] Try the real model on a test chat (only scripted Claude has been tested)
 - [ ] Add FAQ answers and demo slots on `/admin/ai`
@@ -29,6 +29,8 @@ Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **
 - [ ] Check `trust proxy` (all visitors may share one rate-limit bucket behind Render/Vercel)
 - [ ] M3: demo reminders (day before / 2 h before)
 - [ ] M4: FAQ inline edit, templates status page, "send intro" button, inbound-leads review page
+- [x] Backend PRs #7, #8 and frontend PR #6 merged and live (2026-12-08); AI still off
+- [x] Website WhatsApp to the desk + "Continue on WhatsApp" built, 7 new tests (2026-12-09, frontend PR #7, not merged)
 - [x] M3 agent with 7 tools, FAQ store, demo booking, handoff, day 1/3/7 follow-ups, spend cap, kill switch (2026-12-08, PR #7)
 - [x] Pen test: 53 attack tests, 22 holes fixed, reply guard for money and job promises (2026-12-08, `4c8232e`)
 - [x] Response analytics API (2026-12-08, PR #8); AI Desk page and hand-back banner (2026-12-08, frontend PR #6)
@@ -36,7 +38,7 @@ Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **
 - [x] Basic WhatsApp chat view (read, reply, templates, unread, takeover), moved into M2 (2026-12-02)
 - [x] M1 and M2 merged and live; Meta app, webhook and templates done (2026-12-03)
 
-**Milestones:** M1 ✅ live · M2 ✅ live except the parsers · M3 built, PR #7 open · M4 part built, PRs #8 and frontend #6 open · M5 ✅ (workspace `.claude/`)
+**Milestones:** M1 ✅ live · M2 ✅ live except the parsers; website-to-desk fix in frontend PR #7 (open) · M3 live, AI off · M4 part built, live · M5 ✅ (workspace `.claude/`)
 
 
 > Open work as of end of **2026-08-26 night → 2026-08-27** session. Full context for

@@ -38,9 +38,50 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## Phone notifications (Web Push) for the WhatsApp desk (2026-12-09)
+
+**Branches and PRs:** backend `feat/push-notifications`, commit `e68225d`, PR #9; frontend `feat/push-notifications`, commit `b135282`, PR #8. **Both open, not merged.** Merge backend first, then frontend; both need Rohan's OK.
+
+**Why:** staff only saw new WhatsApp messages when the inbox was open. Now every inbound message (new chat or reply) pings their phone or computer.
+
+**Backend:**
+- New `PushSubscription` model and `src/services/pushService.ts` (new dependency `web-push@3`).
+- VAPID keys come from `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` if set; otherwise they are generated once and stored in `IntegrationState` key `web_push`. Nothing needs adding in Render.
+- New `/api/push` routes for admins and counsellors: `public-key`, `subscribe`, `unsubscribe`, `status`, `test`.
+- `whatsappInbound.ts` pushes each inbound message to all active admins and the enquiry's owner, linking to the chat. One notification per chat (tag). STOP replies don't push. A push failure never breaks the webhook. Subscriptions that return 404/410 are deleted.
+
+**Frontend:**
+- `public/sw.js` shows the notification; tapping opens or focuses that chat. No caching.
+- `public/crm.webmanifest` so the desk can be added to the Home screen (required for iPhone push, iOS 16.4+).
+- `src/lib/push.ts` and `src/components/crm/PushNotificationsToggle.tsx` in the WhatsApp inbox header: "Get notified of new messages", then "Send a test" / "Turn off". Hints for iPhone and for blocked permission. The subscription is re-sent on each visit.
+
+**Tests:** backend `tests/push.test.ts` (8); full suite 361/362, the one failure is a `leadCapture` timing flake (61/61 when run alone). A real aes128gcm + VAPID round trip was decrypted correctly. Frontend 5 new, 84/84, `tsc` clean.
+
+**Decisions:** keys are stored in the database so no Render change is needed; pushes are best-effort so the webhook always answers Meta; one tag per chat so repeated messages replace rather than stack.
+
+**Open:** live Chrome test (waiting for Rohan to click Allow); real phone check (Android and iPhone) after merge.
+
+**Coexistence (researched 2026-12-09, not pursued):** the desk number (+91 XXXXX XXXXX) is API-only. Meta coexistence only works one way, moving a WhatsApp Business app number onto the API through a partner, so the desk number can't also be used in the phone app.
+
+## Website WhatsApp to the desk + "Continue on WhatsApp" (2026-12-09, frontend only)
+
+**Branch and PR:** frontend `fix/website-whatsapp-to-desk`, commit `4d4fe15`, PR #7. **Merged and live 2026-12-09** (frontend `main` `94bb5bc`). No backend change.
+
+**Why:** every WhatsApp button on the site went to Rohan's personal number, so website chats never reached the CRM desk. And a website form doesn't open WhatsApp's 24-hour window (only a message from the lead does), so staff could only send templates to a form lead. Rohan hit this with a curriculum-download lead on 2026-12-09.
+
+**What changed:**
+- `siteConfig.contact.whatsapp` is now the Cloud API desk number. New `whatsappLink(text)` helper in `src/config/site.ts`; the hard-coded `wa.me` links on the Data Analytics LP `WhatsAppButton` and the MERN Gurugram page use it. Call numbers unchanged.
+- New `src/components/shared/ContinueOnWhatsApp.tsx` on all 10 public form success screens (both `CurriculumDownload` forms, DA `HeroDemoForm`, MERN `HeroLeadForm`, contact, course detail, homepage hero, `StickyCallbackCTA`, `ExitIntentPopup`, `InquiryPopup`). Opens WhatsApp to the desk with a pre-typed message (name, action, course where known). When the lead taps Send, the window opens and the chat matches the enquiry by mobile.
+- `WhatsAppChatView`: "Waiting for <first name> to message you on WhatsApp…" when `lastInboundAt` is null; "window is closed" only when the last inbound message is over 24 hours old.
+- New exported `templatesForSource()`: website leads are not offered templates whose body says "via Justdial"; Justdial leads are not offered the website template; falls back to all if none fit. Reason: the old default sent a "via Justdial" template to a website lead.
+
+**Tests:** `src/__tests__/continue-on-whatsapp.test.tsx` (3), 4 new in `whatsapp-chat.test.tsx`; full suite passes. `next build --webpack` compiles and type-checks; static export stops locally only because no backend is running (same as `main`).
+
+**Open (Rohan said leave for now):** a dedicated Meta template for curriculum downloads; recording which website form a lead came from.
+
 ## WhatsApp + AI admissions desk — M3 AI agent, pen test, M4 analytics (2026-12-08)
 
-**Branches and PRs (none merged, waiting for Rohan's OK):** backend PR #7 `feat/m3-ai-agent` → backend PR #8 `feat/m4-response-analytics` (stacked on #7, with #7 merged in) → frontend PR #6 `feat/m4-ai-admin`. Merge in that order.
+**Branches and PRs (all merged and live 2026-12-08):** backend PR #7 `feat/m3-ai-agent` → backend PR #8 `feat/m4-response-analytics` (backend `main` `a35d95f`) → frontend PR #6 `feat/m4-ai-admin` (frontend `main` `303ce0c`). AI is still switched off.
 
 **M3 agent (`1b39a4f`), ships switched off (`aiEnabled: false`).** Replies only to typed messages from known enquirers. Stays quiet on DND, takeover, handoff, admitted/cancelled, switch off, no key, or cap reached. Never sees fees. Hands off on fee pressure, complaints or "talk to a person". Day 1/3/7 follow-ups reuse the approved `enquiry_followup` template. `/api/ai` admin endpoints for FAQ, demo slots, switch/cap, usage, hand back. Files: `src/ai/{agent,prompt,tools}.ts`, `src/services/aiBudget.ts`, `src/jobs/enquiryFollowUps.ts`, models `AiUsage`, `DemoSlot`, `FaqEntry`, `src/routes/ai.routes.ts`. Tests: `tests/aiAgent.test.ts` (15).
 

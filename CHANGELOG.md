@@ -2,9 +2,18 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
+## 2026-12-09 — Phone notifications for new WhatsApp messages
+
+Not merged yet: PR #9 (`feat/push-notifications`, `e68225d`). Merge before frontend PR #8.
+
+- **New**: every new WhatsApp message or reply sends a phone or browser notification to all admins and the enquiry's owner. Tapping it opens the chat. "STOP" replies don't notify.
+- **New**: `/api/push` endpoints (public key, subscribe, unsubscribe, status, test) for admins and counsellors.
+- Notification keys are created once and kept in the database, so nothing needs adding in Render. A failed notification never stops the message from being saved; dead subscriptions are removed.
+- Tests: `push.test.ts` (8). 361/362 (one timing flake in `leadCapture`, passes alone).
+
 ## 2026-12-08 — WhatsApp AI agent (M3, off by default) and response analytics (M4)
 
-Not merged yet: PR #7 (`feat/m3-ai-agent`), then PR #8 (`feat/m4-response-analytics`).
+Merged and live 2026-12-08: PR #7 (`feat/m3-ai-agent`), then PR #8 (`feat/m4-response-analytics`), `main` `a35d95f`.
 
 - **New**: AI assistant that answers typed WhatsApp messages from enquirers. Ships switched off. It never sees or quotes fees, and hands the chat to a person on fee pressure, complaints or "talk to a person".
 - **New**: day 1, 3 and 7 follow-ups using the approved `enquiry_followup` template.

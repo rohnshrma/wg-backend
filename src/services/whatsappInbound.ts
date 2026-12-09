@@ -10,6 +10,7 @@ import { OPT_OUT_BUTTONS } from '../whatsapp/templateDefinitions';
 import { recordChatActivity } from './whatsappChatState';
 import { inboundMedia } from './whatsappMedia';
 import User from '../models/User';
+import { pushWhatsAppMessage } from './pushService';
 
 /**
  * Everything in a WhatsApp webhook is untrusted data typed by a stranger.
@@ -239,6 +240,18 @@ const handleInboundMessage = async (msg: any, profileName: string | undefined, b
     if (linked) {
       if (!enquiry) await MessageLog.updateOne({ _id: log._id }, { $set: { enquiryId: linked._id } });
       await recordChatActivity(linked._id, 'inbound', text, sentAt);
+    }
+
+    // Phone notification (Web Push) for every new message or reply. Never
+    // fails the webhook: pushWhatsAppMessage errors are only logged.
+    if (!optedOut) {
+      await pushWhatsAppMessage({
+        name: linked?.name || profileName || `+${waId}`,
+        preview: text.length > 140 ? `${text.slice(0, 137)}…` : text,
+        waId,
+        enquiryId: linked?._id,
+        ownerId: linked?.owner,
+      }).catch((error) => console.error('[push] WhatsApp notification failed:', error));
     }
   } catch (error) {
     // Roll back the dedupe row so Meta's retry reprocesses this message

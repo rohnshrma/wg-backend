@@ -2,11 +2,16 @@
 
 ## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
 
-Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
+Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. `_wt/backend` is on `feat/push-notifications` as of 2026-12-09. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
 
-**2026-12-09 — waiting on Rohan's OK to merge:**
-- [ ] Frontend PR #7 `fix/website-whatsapp-to-desk` (`4d4fe15`): site WhatsApp to the desk number, "Continue on WhatsApp" after all 10 forms, clearer 24h banner, templates filtered by lead source. PR #7 open, awaiting Rohan's OK to merge.
-- [ ] After merge: submit a website form on a phone, tap "Continue on WhatsApp", check the chat lands on the enquiry and a free reply works.
+**2026-12-09 — phone notifications, waiting on Rohan's OK to merge:**
+- [ ] Merge backend PR #9 `feat/push-notifications` (`e68225d`) first, then frontend PR #8 `feat/push-notifications` (`b135282`). Both open.
+- [ ] Live Chrome test: Rohan clicks Allow on "Get notified of new messages", then "Send a test".
+- [ ] After merge: real phone check on Android and iPhone (iPhone: Add to Home screen first, iOS 16.4+); send a WhatsApp to the desk and tap the notification.
+- [ ] `leadCapture` test has a timing flake in the full suite (passes alone).
+
+**2026-12-09 — website WhatsApp to the desk (frontend PR #7, merged and live, `main` `94bb5bc`):**
+- [ ] Submit a website form on a phone, tap "Continue on WhatsApp", check the chat lands on the enquiry and a free reply works.
 - [ ] Later (Rohan said leave it): dedicated Meta template for curriculum downloads; record which website form a lead came from.
 
 **Before switching the AI on:**
@@ -30,7 +35,9 @@ Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **
 - [ ] M3: demo reminders (day before / 2 h before)
 - [ ] M4: FAQ inline edit, templates status page, "send intro" button, inbound-leads review page
 - [x] Backend PRs #7, #8 and frontend PR #6 merged and live (2026-12-08); AI still off
-- [x] Website WhatsApp to the desk + "Continue on WhatsApp" built, 7 new tests (2026-12-09, frontend PR #7, not merged)
+- [x] Phone notifications (Web Push) for every inbound WhatsApp message: backend 8 tests, frontend 5 tests (2026-12-09, backend PR #9 + frontend PR #8, open)
+- [x] Website WhatsApp to the desk + "Continue on WhatsApp", 7 new tests (2026-12-09, frontend PR #7, merged and live)
+- [x] Coexistence checked: desk number is API-only, coexistence only moves app numbers to the API via a partner; not pursued (2026-12-09)
 - [x] M3 agent with 7 tools, FAQ store, demo booking, handoff, day 1/3/7 follow-ups, spend cap, kill switch (2026-12-08, PR #7)
 - [x] Pen test: 53 attack tests, 22 holes fixed, reply guard for money and job promises (2026-12-08, `4c8232e`)
 - [x] Response analytics API (2026-12-08, PR #8); AI Desk page and hand-back banner (2026-12-08, frontend PR #6)
@@ -38,7 +45,7 @@ Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **
 - [x] Basic WhatsApp chat view (read, reply, templates, unread, takeover), moved into M2 (2026-12-02)
 - [x] M1 and M2 merged and live; Meta app, webhook and templates done (2026-12-03)
 
-**Milestones:** M1 ✅ live · M2 ✅ live except the parsers; website-to-desk fix in frontend PR #7 (open) · M3 live, AI off · M4 part built, live · M5 ✅ (workspace `.claude/`)
+**Milestones:** M1 ✅ live · M2 ✅ live except the parsers; website-to-desk fix live (frontend PR #7) · M3 live, AI off · M4 part built, live; phone notifications in PRs #9/#8 (open) · M5 ✅ (workspace `.claude/`)
 
 
 > Open work as of end of **2026-08-26 night → 2026-08-27** session. Full context for

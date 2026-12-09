@@ -38,9 +38,34 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## Phone notifications (Web Push) for the WhatsApp desk (2026-12-09)
+
+**Branches and PRs:** backend `feat/push-notifications`, commit `e68225d`, PR #9; frontend `feat/push-notifications`, commit `b135282`, PR #8. **Both open, not merged.** Merge backend first, then frontend; both need Rohan's OK.
+
+**Why:** staff only saw new WhatsApp messages when the inbox was open. Now every inbound message (new chat or reply) pings their phone or computer.
+
+**Backend:**
+- New `PushSubscription` model and `src/services/pushService.ts` (new dependency `web-push@3`).
+- VAPID keys come from `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` if set; otherwise they are generated once and stored in `IntegrationState` key `web_push`. Nothing needs adding in Render.
+- New `/api/push` routes for admins and counsellors: `public-key`, `subscribe`, `unsubscribe`, `status`, `test`.
+- `whatsappInbound.ts` pushes each inbound message to all active admins and the enquiry's owner, linking to the chat. One notification per chat (tag). STOP replies don't push. A push failure never breaks the webhook. Subscriptions that return 404/410 are deleted.
+
+**Frontend:**
+- `public/sw.js` shows the notification; tapping opens or focuses that chat. No caching.
+- `public/crm.webmanifest` so the desk can be added to the Home screen (required for iPhone push, iOS 16.4+).
+- `src/lib/push.ts` and `src/components/crm/PushNotificationsToggle.tsx` in the WhatsApp inbox header: "Get notified of new messages", then "Send a test" / "Turn off". Hints for iPhone and for blocked permission. The subscription is re-sent on each visit.
+
+**Tests:** backend `tests/push.test.ts` (8); full suite 361/362, the one failure is a `leadCapture` timing flake (61/61 when run alone). A real aes128gcm + VAPID round trip was decrypted correctly. Frontend 5 new, 84/84, `tsc` clean.
+
+**Decisions:** keys are stored in the database so no Render change is needed; pushes are best-effort so the webhook always answers Meta; one tag per chat so repeated messages replace rather than stack.
+
+**Open:** live Chrome test (waiting for Rohan to click Allow); real phone check (Android and iPhone) after merge.
+
+**Coexistence (researched 2026-12-09, not pursued):** the desk number (+91 XXXXX XXXXX) is API-only. Meta coexistence only works one way, moving a WhatsApp Business app number onto the API through a partner, so the desk number can't also be used in the phone app.
+
 ## Website WhatsApp to the desk + "Continue on WhatsApp" (2026-12-09, frontend only)
 
-**Branch and PR:** frontend `fix/website-whatsapp-to-desk`, commit `4d4fe15`, PR #7. **Open, waiting for Rohan's OK to merge.** No backend change.
+**Branch and PR:** frontend `fix/website-whatsapp-to-desk`, commit `4d4fe15`, PR #7. **Merged and live 2026-12-09** (frontend `main` `94bb5bc`). No backend change.
 
 **Why:** every WhatsApp button on the site went to Rohan's personal number, so website chats never reached the CRM desk. And a website form doesn't open WhatsApp's 24-hour window (only a message from the lead does), so staff could only send templates to a form lead. Rohan hit this with a curriculum-download lead on 2026-12-09.
 

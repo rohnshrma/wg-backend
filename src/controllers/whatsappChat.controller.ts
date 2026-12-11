@@ -346,3 +346,88 @@ export const setWhatsAppTakeover = asyncHandler(async (req: Request, res: Respon
   await Enquiry.updateOne({ _id: enquiry._id }, { $set: { 'whatsapp.humanTakeover': humanTakeover } });
   sendResponse(res, { statusCode: 200, message: active ? 'You have taken over this chat' : 'Automatic replies are back on', data: { humanTakeover } });
 });
+
+// ------------------------------------------------- chats not in the CRM
+
+/**
+ * WhatsApp chats from numbers with no enquiry (e.g. a non-Indian number,
+ * which never becomes an enquiry). Admin only. Without this they reached the
+ * desk number but showed nowhere in the desk.
+ */
+const UNLINKED_DAYS = 60;
+const waIdParam = (req: Request): string => {
+  const waId = String(req.params.waId || '').replace(/\D/g, '');
+  if (waId.length < 8 || waId.length > 15) throw new NotFoundError('Chat not found');
+  return waId;
+};
+
+const linkedEnquiryFor = async (waId: string) => {
+  const mobile = /^91[6-9]\d{9}$/.test(waId) ? waId.slice(2) : null;
+  return mobile ? Enquiry.findOne({ mobile }).select('_id').lean() : null;
+};
+
+export const getUnlinkedChats = asyncHandler(async (_req: Request, res: Response) => {
+  const since = new Date(Date.now() - UNLINKED_DAYS * 24 * 60 * 60 * 1000);
+  const groups = await MessageLog.aggregate([
+    { $match: { channel: 'whatsapp', direction: 'inbound', enquiryId: { $exists: false }, createdAt: { $gte: since } } },
+    { $sort: { createdAt: -1 } },
+    { $group: { _id: '$from', count: { $sum: 1 }, lastAt: { $first: '$createdAt' }, lastPreview: { $first: '$preview' } } },
+    { $sort: { lastAt: -1 } },
+    { $limit: 50 },
+  ]);
+  const waIds = groups.map((g) => String(g._id || '')).filter(Boolean);
+  const contacts = await WhatsAppContact.find({ waId: { $in: waIds } }).select('waId profileName lastInboundAt optedOut').lean();
+  const byWaId = new Map(contacts.map((c: any) => [c.waId, c]));
+
+  const chats = [];
+  for (const g of groups) {
+    const waId = String(g._id || '');
+    if (!waId || (await linkedEnquiryFor(waId))) continue; // an enquiry exists now: it's in the normal inbox
+    const c: any = byWaId.get(waId);
+    const last: Date | undefined = c?.lastInboundAt;
+    chats.push({
+      waId,
+      profileName: c?.profileName || null,
+      count: g.count,
+      lastAt: g.lastAt,
+      lastPreview: String(g.lastPreview || '').slice(0, 140),
+      windowOpen: !!last && last.getTime() + SERVICE_WINDOW_MS > Date.now(),
+      optedOut: !!c?.optedOut,
+    });
+  }
+  sendResponse(res, { statusCode: 200, message: 'Chats not in the CRM', data: { chats } });
+});
+
+export const getUnlinkedThread = asyncHandler(async (req: Request, res: Response) => {
+  const waId = waIdParam(req);
+  const messages = await MessageLog.find({ channel: 'whatsapp', $or: [{ from: waId }, { to: waId }] })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .select('direction preview status messageType deliveryStatus error createdAt')
+    .lean();
+  if (messages.length === 0) throw new NotFoundError('Chat not found');
+  const contact: any = await WhatsAppContact.findOne({ waId }).select('profileName lastInboundAt optedOut').lean();
+  const last: Date | undefined = contact?.lastInboundAt;
+  const closesAt = last ? new Date(last.getTime() + SERVICE_WINDOW_MS) : null;
+  sendResponse(res, {
+    statusCode: 200,
+    message: 'Chat',
+    data: {
+      waId,
+      profileName: contact?.profileName || null,
+      window: { open: !!closesAt && closesAt.getTime() > Date.now(), closesAt, lastInboundAt: last || null, optedOut: !!contact?.optedOut },
+      messages: messages.reverse(),
+    },
+  });
+});
+
+export const replyToUnlinked = asyncHandler(async (req: Request, res: Response) => {
+  const waId = waIdParam(req);
+  const parsed = replySchema.safeParse(req.body);
+  if (!parsed.success) throw new BadRequestError(parsed.error.issues[0]?.message || 'Invalid message');
+  if (await linkedEnquiryFor(waId)) throw new ConflictError('This number has an enquiry now: reply from its chat in the inbox.');
+  // sendFreeformText enforces the 24-hour window, opt-outs and Do Not Disturb.
+  const result = await sendFreeformText(waId, parsed.data.text, { sentBy: req.user!._id });
+  if (!result.ok) throw failureToError(result);
+  sendResponse(res, { statusCode: 201, message: 'Sent', data: { messageId: result.messageId } });
+});

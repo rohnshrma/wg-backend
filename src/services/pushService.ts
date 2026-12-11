@@ -130,7 +130,7 @@ export const pushWhatsAppMessage = async (opts: {
     return {
       title: `💬 ${opts.name}`,
       body: opts.preview || 'New WhatsApp message',
-      url: opts.enquiryId ? `${base}?id=${opts.enquiryId}` : base,
+      url: opts.enquiryId ? `${base}?id=${opts.enquiryId}` : `/admin/crm/whatsapp?wa=${opts.waId}`,
       tag: `wa-${opts.waId}`,
     };
   });

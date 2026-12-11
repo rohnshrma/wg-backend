@@ -159,9 +159,26 @@ const extractContent = (msg: any): { text: string; buttonText?: string } => {
       return { text: `[${msg.type}]${msg[msg.type]?.caption ? ` ${msg[msg.type].caption}` : ''}` };
     case 'reaction':
       return { text: `[reaction ${msg.reaction?.emoji || ''}]` };
+    case 'unsupported': {
+      // Something the Cloud API can't hand over (e.g. a poll, a view-once
+      // photo, an edited message, or a newer WhatsApp feature). Meta's reason
+      // goes in the log's error (inboundError); staff get a plain note.
+      const kind = msg.unsupported?.type ? ` (${msg.unsupported.type})` : '';
+      return { text: `[They sent something WhatsApp can't show here${kind}. Ask them to send it again as a normal message.]` };
+    }
     default:
       return { text: `[${msg.type || 'unknown'}]` };
   }
+};
+
+/** Meta's reason when a message didn't reach us in full (type 'unsupported'). */
+const inboundError = (msg: any): string | undefined => {
+  const err = msg.errors?.[0];
+  if (!err) return undefined;
+  return [err.code && `Meta ${err.code}`, err.title, err.error_data?.details || err.message]
+    .filter(Boolean)
+    .join(': ')
+    .slice(0, 500);
 };
 
 // Prefer the open enquiry for this mobile; fall back to the most recent closed one.
@@ -193,6 +210,7 @@ const handleInboundMessage = async (msg: any, profileName: string | undefined, b
       status: 'received',
       providerMessageId: msg.id,
       messageType: msg.type,
+      ...(inboundError(msg) ? { error: inboundError(msg) } : {}),
       media: inboundMedia(msg),
       enquiryId: enquiry?._id,
     });
@@ -225,7 +243,9 @@ const handleInboundMessage = async (msg: any, profileName: string | undefined, b
         const base = owner?.role === 'counsellor' ? '/counsellor/whatsapp' : '/admin/crm/whatsapp';
         await Notification.create({ recipientId: enquiry.owner, title, message: body, type: 'general', link: `${base}?id=${enquiry._id}` });
       } else {
-        await notifyAdmins(title, body, '/admin/crm/pipeline');
+        // Not in the CRM (e.g. a non-Indian number): listed under "Not in
+        // the CRM" in the WhatsApp desk.
+        await notifyAdmins(title, body, `/admin/crm/whatsapp?wa=${waId}`);
       }
     }
 

@@ -23,6 +23,9 @@ import {
   setWhatsAppTakeover,
   takeoverSchema,
   templateSendSchema,
+  getUnlinkedChats,
+  getUnlinkedThread,
+  replyToUnlinked,
 } from '../controllers/whatsappChat.controller';
 import { protect, authorize } from '../middleware/auth.middleware';
 import validate from '../middleware/validate.middleware';
@@ -42,6 +45,10 @@ router.get('/stats', getEnquiryStats);
 // WhatsApp chat view (before '/:id' so these paths aren't read as IDs).
 router.get('/whatsapp-inbox', getWhatsAppInbox);
 router.get('/whatsapp-unread', getWhatsAppUnread);
+// Chats from numbers with no enquiry (admins only).
+router.get('/whatsapp-unlinked', authorize('admin'), getUnlinkedChats);
+router.get('/whatsapp-unlinked/:waId', authorize('admin'), getUnlinkedThread);
+router.post('/whatsapp-unlinked/:waId/reply', authorize('admin'), replyToUnlinked);
 
 router
   .route('/')

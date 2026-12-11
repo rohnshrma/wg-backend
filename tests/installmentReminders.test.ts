@@ -137,3 +137,19 @@ describe('installment reminders — AutoPay-aware branch', () => {
     expect(autoDebitSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('installment reminders — nothing to pay', () => {
+  it('never sends a reminder for a ₹0 installment', async () => {
+    const student = await createStudent();
+    await Installment.create({
+      studentId: student._id,
+      installmentNumber: 2,
+      amount: 0,
+      dueDate: new Date(Date.now() - 24 * 60 * 60 * 1000),
+      status: 'pending',
+    });
+    const manualSpy = jest.spyOn(NotificationService, 'installmentReminder').mockResolvedValue(undefined);
+    await runInstallmentReminders();
+    expect(manualSpy).not.toHaveBeenCalled();
+  });
+});

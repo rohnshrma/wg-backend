@@ -28,6 +28,8 @@ export const runInstallmentReminders = async (): Promise<void> => {
 
   const dueSoon = await Installment.find({
     status: { $in: ['pending', 'overdue'] },
+    // A ₹0 installment has nothing to pay: never send a reminder for it.
+    amount: { $gt: 0 },
     dueDate: { $lt: reminderCutoff },
     $or: [
       { reminderSent: false },

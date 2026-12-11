@@ -39,7 +39,38 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
   } catch (error: any) {
     console.error("Email send failed:", error);
     await log("failed", String(error?.message || error).slice(0, 500));
+    await alertIfEmailLoginBroken(error);
     return false;
+  }
+};
+
+/**
+ * Gmail rejecting the SMTP login (535, e.g. the App Password was revoked)
+ * stops every email silently. Tell the admins, at most once a day, in the
+ * CRM and by phone notification. Never throws.
+ */
+export const alertIfEmailLoginBroken = async (error: any): Promise<void> => {
+  const text = String(error?.response || error?.message || "");
+  if (error?.responseCode !== 535 && !/\b535\b|Invalid login|BadCredentials/i.test(text)) return;
+  try {
+    const { default: IntegrationState } = await import("../models/IntegrationState");
+    const state = await IntegrationState.read("email");
+    const lastAlertAt = state.lastLoginAlertAt ? new Date(String(state.lastLoginAlertAt)).getTime() : 0;
+    if (Date.now() - lastAlertAt < 24 * 60 * 60 * 1000) return;
+    await IntegrationState.record("email", { lastLoginAlertAt: new Date(), lastLoginError: text.slice(0, 300) });
+
+    const title = "Emails are not being sent ⚠️";
+    const message =
+      "Gmail rejected the website's email login, so receipts, payment confirmations and reminders are failing. " +
+      "Create a new Gmail App Password and update SMTP_PASS in Render.";
+    const { notifyAdmins } = await import("../utils/notifyAdmins");
+    await notifyAdmins(title, message, "/admin/settings");
+    const { default: User } = await import("../models/User");
+    const { sendPushToUsers } = await import("./pushService");
+    const admins = await User.find({ role: "admin", isActive: true }).select("_id").lean();
+    await sendPushToUsers(admins.map((a) => a._id), { title, body: message, url: "/admin/settings", tag: "email-login" });
+  } catch (alertError) {
+    console.error("[email] could not alert admins about the login failure:", alertError);
   }
 };
 

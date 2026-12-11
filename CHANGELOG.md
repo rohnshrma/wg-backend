@@ -2,9 +2,19 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
+## 2026-12-11 — WhatsApp chats not in the CRM, email login alert, no ₹0 reminders
+
+Not merged yet: PR #10 (`fix/unlinked-chats-email-alert`, `b436000`). Merge before frontend PR #9.
+
+- **New**: admins can list, read and reply to WhatsApp chats from numbers that aren't in the CRM (replies only within 24 hours). Their notifications now open that chat instead of the pipeline.
+- **Fixed**: messages WhatsApp can't deliver to us ("unsupported") now show a plain note and WhatsApp's reason, instead of being blank.
+- **New**: if email sending fails because the Gmail login is rejected, admins get an alert (at most once a day).
+- **Fixed**: no more installment reminders for ₹0.
+- Tests: 12 new (`unlinkedChats.test.ts`, installment reminders). 370/370.
+
 ## 2026-12-09 — Phone notifications for new WhatsApp messages
 
-Not merged yet: PR #9 (`feat/push-notifications`, `e68225d`). Merge before frontend PR #8.
+Merged and live 2026-12-09: PR #9 (`feat/push-notifications`, `main` `f2eda1e`).
 
 - **New**: every new WhatsApp message or reply sends a phone or browser notification to all admins and the enquiry's owner. Tapping it opens the chat. "STOP" replies don't notify.
 - **New**: `/api/push` endpoints (public key, subscribe, unsubscribe, status, test) for admins and counsellors.

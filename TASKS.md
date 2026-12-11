@@ -2,13 +2,22 @@
 
 ## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
 
-Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. `_wt/backend` is on `feat/push-notifications` as of 2026-12-09. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
+Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. `_wt/backend` is on `fix/unlinked-chats-email-alert` as of 2026-12-11. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "WhatsApp chats not in the CRM, email login alert, no ₹0 reminders (2026-12-11)".
 
-**2026-12-09 — phone notifications, waiting on Rohan's OK to merge:**
-- [ ] Merge backend PR #9 `feat/push-notifications` (`e68225d`) first, then frontend PR #8 `feat/push-notifications` (`b135282`). Both open.
+**2026-12-11 — unlinked chats, email alert, ₹0 reminders (waiting on Rohan's OK to merge):**
+- [ ] **Rohan: emails have failed since 2026-11-26** (Gmail SMTP 535). New Gmail App Password, paste into Render `SMTP_PASS`.
+- [ ] After that: re-send missed receipts if wanted (e.g. RCPT2026030 from 2026-12-11).
+- [ ] Merge backend PR #10 `fix/unlinked-chats-email-alert` (`b436000`) first, then frontend PR #9 `fix/whatsapp-unlinked-chats` (`ed596fc`). Both open.
+- [ ] After merge: open the two "Not in the CRM" chats in the desk and check WhatsApp's reason shows.
+- [ ] Justdial-worded `enquiry_followup` / `enquiry_received` templates still go to website leads (seen 2026-12-10). Use source-matched wording.
+- [x] Unsupported messages get a plain note + Meta error on `MessageLog.error`; admin-only unlinked-chat list/thread/reply API; notification links to `/admin/crm/whatsapp?wa=<waId>` (2026-12-11, PR #10)
+- [x] SMTP 535 alerts admins, max once per 24h (2026-12-11, PR #10)
+- [x] Installment reminders skip ₹0 (2026-12-11, PR #10)
+- [x] Tests: backend 12 new, 370/370; frontend 5 new, 89/89
+
+**2026-12-09 — phone notifications (backend PR #9 + frontend PR #8, merged and live):**
 - [ ] Live Chrome test: Rohan clicks Allow on "Get notified of new messages", then "Send a test".
-- [ ] After merge: real phone check on Android and iPhone (iPhone: Add to Home screen first, iOS 16.4+); send a WhatsApp to the desk and tap the notification.
-- [ ] `leadCapture` test has a timing flake in the full suite (passes alone).
+- [ ] Real phone check on Android and iPhone (iPhone: Add to Home screen first, iOS 16.4+); send a WhatsApp to the desk and tap the notification.
 
 **2026-12-09 — website WhatsApp to the desk (frontend PR #7, merged and live, `main` `94bb5bc`):**
 - [ ] Submit a website form on a phone, tap "Continue on WhatsApp", check the chat lands on the enquiry and a free reply works.
@@ -35,7 +44,7 @@ Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **
 - [ ] M3: demo reminders (day before / 2 h before)
 - [ ] M4: FAQ inline edit, templates status page, "send intro" button, inbound-leads review page
 - [x] Backend PRs #7, #8 and frontend PR #6 merged and live (2026-12-08); AI still off
-- [x] Phone notifications (Web Push) for every inbound WhatsApp message: backend 8 tests, frontend 5 tests (2026-12-09, backend PR #9 + frontend PR #8, open)
+- [x] Phone notifications (Web Push) for every inbound WhatsApp message: backend 8 tests, frontend 5 tests (2026-12-09, backend PR #9 + frontend PR #8, merged and live)
 - [x] Website WhatsApp to the desk + "Continue on WhatsApp", 7 new tests (2026-12-09, frontend PR #7, merged and live)
 - [x] Coexistence checked: desk number is API-only, coexistence only moves app numbers to the API via a partner; not pursued (2026-12-09)
 - [x] M3 agent with 7 tools, FAQ store, demo booking, handoff, day 1/3/7 follow-ups, spend cap, kill switch (2026-12-08, PR #7)
@@ -45,7 +54,7 @@ Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **
 - [x] Basic WhatsApp chat view (read, reply, templates, unread, takeover), moved into M2 (2026-12-02)
 - [x] M1 and M2 merged and live; Meta app, webhook and templates done (2026-12-03)
 
-**Milestones:** M1 ✅ live · M2 ✅ live except the parsers; website-to-desk fix live (frontend PR #7) · M3 live, AI off · M4 part built, live; phone notifications in PRs #9/#8 (open) · M5 ✅ (workspace `.claude/`)
+**Milestones:** M1 ✅ live · M2 ✅ live except the parsers; website-to-desk fix live (frontend PR #7) · M3 live, AI off · M4 part built, live; phone notifications live (PRs #9/#8); "Not in the CRM" chats in PRs #10/#9 (open) · M5 ✅ (workspace `.claude/`)
 
 
 > Open work as of end of **2026-08-26 night → 2026-08-27** session. Full context for

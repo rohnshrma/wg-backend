@@ -38,9 +38,37 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## WhatsApp chats not in the CRM, email login alert, no ₹0 reminders (2026-12-11)
+
+**Branches and PRs:** backend `fix/unlinked-chats-email-alert`, commit `b436000`, PR #10; frontend `fix/whatsapp-unlinked-chats`, commit `ed596fc`, PR #9. **Both open, not merged.** Merge backend #10 first, then frontend #9; both need Rohan's OK.
+
+**What production showed (admin API, 2026-12-11):**
+- **Email is down.** All 16 emails since 2026-11-26 failed with Gmail SMTP "535-5.7.8 Username and Password not accepted": receipts, payment confirmations, reminders, an account-paused notice. Last success 2026-11-25. Nobody was told.
+- **Hidden WhatsApp chats.** 12 inbound messages (2026-12-04 to 2026-12-10) from two numbers not in the CRM (likely non-Indian or non-mobile waIds), all type "unsupported", no profile name. The desk lists only enquiries, so they never showed; the notification linked to `/admin/crm/pipeline`.
+- **₹0 reminders.** "Installment #2 Due" reminders for ₹0 went out daily.
+- Not fixed: Justdial-worded `enquiry_followup` / `enquiry_received` templates still go to website leads (e.g. the auto follow-up on 2026-12-10).
+
+**Backend (PR #10):**
+- Unsupported inbound messages get a plain note, and Meta's error is saved on `MessageLog.error`.
+- Admin-only `GET /api/enquiries/whatsapp-unlinked`, `GET /api/enquiries/whatsapp-unlinked/:waId`, `POST /api/enquiries/whatsapp-unlinked/:waId/reply`. The 24h window is enforced by the send layer.
+- Notification and push for unlinked chats link to `/admin/crm/whatsapp?wa=<waId>`.
+- `emailService.alertIfEmailLoginBroken`: an SMTP 535 alerts all admins (in-app + push), at most once per 24h, tracked in `IntegrationState` key `email`.
+- Installment reminders skip installments with amount 0.
+
+**Frontend (PR #9):** `src/components/crm/UnlinkedChats.tsx`: "Not in the CRM" list under the inbox; thread pane showing WhatsApp's reason for unsupported messages, a call button, and reply within 24h. Helpers in `lib/whatsapp.ts`; `WhatsAppChatView` reads `?wa=`.
+
+**Tests:** backend 12 new (`tests/unlinkedChats.test.ts`, installment reminders), full suite 370/370. Frontend 5 new, 89/89.
+
+**Decisions:** unlinked chats are admin-only (no enquiry owner to scope them to); the email alert is rate-limited so a broken password doesn't flood admins; ₹0 installments are skipped, not deleted.
+
+**Open:**
+- Rohan: new Gmail App Password, paste into Render `SMTP_PASS`. Then re-send missed receipts if wanted (e.g. RCPT2026030 from 2026-12-11).
+- Merge #10 then #9, then open one of the two chats from the desk.
+- Reword or swap the Justdial-worded templates for website leads.
+
 ## Phone notifications (Web Push) for the WhatsApp desk (2026-12-09)
 
-**Branches and PRs:** backend `feat/push-notifications`, commit `e68225d`, PR #9; frontend `feat/push-notifications`, commit `b135282`, PR #8. **Both open, not merged.** Merge backend first, then frontend; both need Rohan's OK.
+**Branches and PRs:** backend `feat/push-notifications`, commit `e68225d`, PR #9; frontend `feat/push-notifications`, commit `b135282`, PR #8. **Merged and live 2026-12-09** (backend `main` `f2eda1e`, frontend `main` `caa7d99`).
 
 **Why:** staff only saw new WhatsApp messages when the inbox was open. Now every inbound message (new chat or reply) pings their phone or computer.
 
@@ -59,7 +87,7 @@
 
 **Decisions:** keys are stored in the database so no Render change is needed; pushes are best-effort so the webhook always answers Meta; one tag per chat so repeated messages replace rather than stack.
 
-**Open:** live Chrome test (waiting for Rohan to click Allow); real phone check (Android and iPhone) after merge.
+**Open:** live Chrome test (Rohan clicks Allow, then "Send a test"); real phone check (Android and iPhone).
 
 **Coexistence (researched 2026-12-09, not pursued):** the desk number (+91 XXXXX XXXXX) is API-only. Meta coexistence only works one way, moving a WhatsApp Business app number onto the API through a partner, so the desk number can't also be used in the phone app.
 

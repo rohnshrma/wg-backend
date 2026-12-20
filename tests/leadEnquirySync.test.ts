@@ -114,3 +114,29 @@ describe('public lead submission syncs into the enquiry pipeline', () => {
     expect(enquiry).toBeNull();
   });
 });
+
+describe('Data Analytics page leads (webigeeks.com/data-analytics-course-gurugram)', () => {
+  it('accepts source "data_analytics_page" and puts the lead in the CRM as a Data Analytics website enquiry', async () => {
+    await User.create({ email: 'admin@example.com', password: 'Password123', role: 'admin' });
+
+    const res = await request(app)
+      .post('/api/leads')
+      .send(validSubmission({ phone: '9876500011', courseInterested: 'Data Analytics', source: 'data_analytics_page' }));
+    expect(res.status).toBe(201);
+
+    const lead = await Lead.findOne({ phone: '9876500011' });
+    expect(lead?.source).toBe('data_analytics_page');
+    expect(lead?.courseInterested).toBe('Data Analytics');
+
+    await waitFor(async () => (await Enquiry.exists({ mobile: '9876500011' })) !== null);
+    const enquiry = await Enquiry.findOne({ mobile: '9876500011' });
+    expect(enquiry?.source).toBe('website');
+    expect(enquiry?.course).toBe('Data Analytics');
+  });
+
+  it('still rejects a source that is not on the list', async () => {
+    const res = await request(app).post('/api/leads').send(validSubmission({ phone: '9876500012', source: 'not_a_real_source' }));
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(await Lead.exists({ phone: '9876500012' })).toBeNull();
+  });
+});

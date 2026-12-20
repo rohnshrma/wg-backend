@@ -13,7 +13,7 @@ export interface ILead extends Document {
   courseInterested: string;
   message?: string;
 
-  source: 'hero_form' | 'popup' | 'exit_intent' | 'contact_page' | 'course_page' | 'book_demo' | 'sticky_cta';
+  source: 'hero_form' | 'popup' | 'exit_intent' | 'contact_page' | 'course_page' | 'book_demo' | 'sticky_cta' | 'data_analytics_page';
   status: 'new' | 'contacted' | 'interested' | 'converted' | 'cold' | 'lost';
 
   notes: ILeadNote[];
@@ -60,7 +60,7 @@ const leadSchema = new Schema<ILead>(
     },
     source: {
       type: String,
-      enum: ['hero_form', 'popup', 'exit_intent', 'contact_page', 'course_page', 'book_demo', 'sticky_cta'],
+      enum: ['hero_form', 'popup', 'exit_intent', 'contact_page', 'course_page', 'book_demo', 'sticky_cta', 'data_analytics_page'],
       default: 'hero_form',
     },
     status: {

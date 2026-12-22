@@ -2,9 +2,24 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
+## 2026-12-22 — Student topic checklist
+
+Merged and live 2026-12-22: PR #12 (`feat/topic-checklist`, `main` `a69a936`, Render live). Deployed before the frontend change (PR #11).
+
+- **New**: approved students can tick off curriculum subtopics as they finish them (`GET/PATCH /api/students/me/checklist`); ticks are saved on the student and survive the admin re-saving or reordering the curriculum.
+- **New**: admins can see a student's checklist, read-only (`GET /api/students/:id/checklist`).
+- Tests: 9 new in `topicChecklist.test.ts`.
+
+## 2026-12-20 — "Data Analytics Page" lead source
+
+Merged and live 2026-12-20: PR #11 (`feat/lead-source-data-analytics`, `main` `28a4d00`, Render live). Deployed before the frontend change.
+
+- **New**: leads can have the source `data_analytics_page`, used by the new Data Analytics page on webigeeks.com. Without it those leads would fail validation and be lost.
+- Tests: 2 new in `leadEnquirySync.test.ts`. 364/364 (run serially).
+
 ## 2026-12-09 — Phone notifications for new WhatsApp messages
 
-Not merged yet: PR #9 (`feat/push-notifications`, `e68225d`). Merge before frontend PR #8.
+Merged and live 2026-12-09: PR #9 (`feat/push-notifications`, `main` `f2eda1e`).
 
 - **New**: every new WhatsApp message or reply sends a phone or browser notification to all admins and the enquiry's owner. Tapping it opens the chat. "STOP" replies don't notify.
 - **New**: `/api/push` endpoints (public key, subscribe, unsubscribe, status, test) for admins and counsellors.

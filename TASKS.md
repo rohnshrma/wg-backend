@@ -1,13 +1,35 @@
 # TASKS — next session
 
+## 000. Student topic checklist (2026-12-21) — merged and live 2026-12-22
+
+Backend PR #12 (`main` `a69a936`, Render live 06:42 UTC, 373/373 serially before merge) and frontend PR #11 (`main` `9411680`, Vercel production OK), merged 2026-12-22. `/api/students/me/checklist` returns 401 without login (route live). See `ROADMAP.md` "Student topic checklist (2026-12-21)".
+
+- [x] Backend: `Student.completedTopics`, `GET/PATCH /api/students/me/checklist`, admin `GET /api/students/:id/checklist`, 9 tests (`feat/topic-checklist`, `45e3617`).
+- [x] Frontend: `TopicChecklist` on My Course and read-only on the admin student page; Curriculum outline box in CourseForm; 8 tests (`feat/topic-checklist`, `da624f7`).
+- [x] Checked end to end locally (in-memory DB): ticks survive reload and an admin curriculum re-save; admin view read-only.
+- [ ] Rohan sends the curriculum file for each course; Claude converts it to the outline format; paste into Admin > Courses > edit.
+- [x] Merged backend first, then frontend; both live (2026-12-22).
+- [ ] Investigate Vercel preview builds failing on every wg-frontend PR (#4 to #11) while production succeeds (likely Preview env missing `BACKEND_URL` / prerender data).
+- [ ] Tick a topic as a test student on the live site; check one public course page after the first curriculum paste.
+
+## 00. Data Analytics page on webigeeks.com (2026-12-20) — merged and live
+
+Backend PR #11 (`main` `28a4d00`, Render live) and frontend PR #10 (`main` `1fe664c`, Vercel production OK, checked live), merged 2026-12-20. See `ROADMAP.md` "Data Analytics page moved from webigeeks.in to webigeeks.com (2026-12-20)".
+
+- [x] Backend: `data_analytics_page` lead source, 2 tests (`feat/lead-source-data-analytics`, `a54d787`). 364/364.
+- [x] Frontend: .in page copied to `/data-analytics-course-gurugram`, fees card, JSON-LD, 301s, `coursePath()`, .in noindex (`seo/da-page-from-in`, `ef28284`). 84/84, build passes.
+- [x] Merged backend first, then frontend; both live (2026-12-20).
+- [ ] Rohan to decide the site WhatsApp number in `src/config/site.ts` (current number differs from the one he expected). Not changed.
+- [ ] Test a form on the live page (lead shows "Data Analytics Page"); check both 301s; check `X-Robots-Tag: noindex` on webigeeks.in; request indexing in Search Console.
+- [ ] Decide whether Google Ads should land on webigeeks.in or the new .com page.
+
 ## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
 
-Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. `_wt/backend` is on `feat/push-notifications` as of 2026-12-09. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
+Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. `_wt/backend` is on `feat/topic-checklist` as of 2026-12-21. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
 
-**2026-12-09 — phone notifications, waiting on Rohan's OK to merge:**
-- [ ] Merge backend PR #9 `feat/push-notifications` (`e68225d`) first, then frontend PR #8 `feat/push-notifications` (`b135282`). Both open.
+**2026-12-09 — phone notifications (backend PR #9, frontend PR #8, merged and live 2026-12-09):**
 - [ ] Live Chrome test: Rohan clicks Allow on "Get notified of new messages", then "Send a test".
-- [ ] After merge: real phone check on Android and iPhone (iPhone: Add to Home screen first, iOS 16.4+); send a WhatsApp to the desk and tap the notification.
+- [ ] Real phone check on Android and iPhone (iPhone: Add to Home screen first, iOS 16.4+); send a WhatsApp to the desk and tap the notification.
 - [ ] `leadCapture` test has a timing flake in the full suite (passes alone).
 
 **2026-12-09 — website WhatsApp to the desk (frontend PR #7, merged and live, `main` `94bb5bc`):**
@@ -35,7 +57,7 @@ Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **
 - [ ] M3: demo reminders (day before / 2 h before)
 - [ ] M4: FAQ inline edit, templates status page, "send intro" button, inbound-leads review page
 - [x] Backend PRs #7, #8 and frontend PR #6 merged and live (2026-12-08); AI still off
-- [x] Phone notifications (Web Push) for every inbound WhatsApp message: backend 8 tests, frontend 5 tests (2026-12-09, backend PR #9 + frontend PR #8, open)
+- [x] Phone notifications (Web Push) for every inbound WhatsApp message: backend 8 tests, frontend 5 tests (2026-12-09, backend PR #9 + frontend PR #8, merged and live)
 - [x] Website WhatsApp to the desk + "Continue on WhatsApp", 7 new tests (2026-12-09, frontend PR #7, merged and live)
 - [x] Coexistence checked: desk number is API-only, coexistence only moves app numbers to the API via a partner; not pursued (2026-12-09)
 - [x] M3 agent with 7 tools, FAQ store, demo booking, handoff, day 1/3/7 follow-ups, spend cap, kill switch (2026-12-08, PR #7)
@@ -45,7 +67,7 @@ Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **
 - [x] Basic WhatsApp chat view (read, reply, templates, unread, takeover), moved into M2 (2026-12-02)
 - [x] M1 and M2 merged and live; Meta app, webhook and templates done (2026-12-03)
 
-**Milestones:** M1 ✅ live · M2 ✅ live except the parsers; website-to-desk fix live (frontend PR #7) · M3 live, AI off · M4 part built, live; phone notifications in PRs #9/#8 (open) · M5 ✅ (workspace `.claude/`)
+**Milestones:** M1 ✅ live · M2 ✅ live except the parsers; website-to-desk fix live (frontend PR #7) · M3 live, AI off · M4 part built, live; phone notifications live (PRs #9/#8) · M5 ✅ (workspace `.claude/`)
 
 
 > Open work as of end of **2026-08-26 night → 2026-08-27** session. Full context for

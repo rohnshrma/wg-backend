@@ -38,9 +38,68 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## Student topic checklist (2026-12-21)
+
+**Branches and commits:** backend `feat/topic-checklist`, `45e3617`, PR #12; frontend `feat/topic-checklist`, `da624f7`, PR #11. **Merged and live 2026-12-22:** backend `main` `a69a936` (Render live 06:42 UTC; full suite 373/373 serially before merge), then frontend `main` `9411680` (Vercel production deploy OK). Smoke test: `GET /api/students/me/checklist` returns 401 without login (route live).
+
+**What:** approved students see their course curriculum as a checklist (topic = curriculum module, with its subtopics) on Dashboard > My Course and tick subtopics off as they finish them. Admins see the same list read-only on the student's page. Admins can now edit a course's curriculum as a plain-text outline.
+
+**Backend (`45e3617`, 6 files):**
+- `src/models/Student.ts`: `completedTopics` (string[] of keys "normalised module title::normalised subtopic").
+- `src/services/topicChecklist.ts`: `topicKey`, `buildChecklist`, `validKeys`.
+- `src/controllers/checklist.controller.ts`, `src/routes/student.routes.ts`, `src/validations/student.validation.ts`:
+  - `GET /api/students/me/checklist` and `PATCH /api/students/me/checklist` (approved students only). PATCH takes `{key, done}` and uses `$addToSet`/`$pull`. Only keys in the course's current curriculum can be ticked; unticking is always allowed.
+  - `GET /api/students/:id/checklist` (admin, read-only).
+- Tests: `tests/topicChecklist.test.ts`, 9 tests.
+
+**Frontend (`da624f7`, 7 files):**
+- `src/components/dashboard/TopicChecklist.tsx`: overall and per-topic progress; ticks save at once and roll back if the save fails. Used on `src/app/dashboard/course/page.tsx` (approved students) and read-only on `src/app/admin/students/[id]/page.tsx`.
+- `src/lib/curriculumOutline.ts`: `parseOutline`/`formatOutline`. Topic lines plus "- " subtopic lines; also accepts `*`, `•`, `1.1` numbering and indentation; strips "Module 3:" style prefixes.
+- `src/components/admin/CourseForm.tsx`: new Curriculum outline box. Curriculum was not editable in admin before; it also drives the curriculum on the public course page.
+- Tests: `src/__tests__/curriculum-outline.test.ts` (4), `src/__tests__/topic-checklist.test.tsx` (4).
+
+**Checked:** end to end locally against an in-memory DB: a tick saves and survives a reload; an admin re-save of the curriculum keeps ticks; the admin view is read-only.
+
+**Decisions:** keys are built from the text (module title + subtopic), not positions, so ticks survive the admin re-saving or reordering the curriculum. Renaming a subtopic clears only that one tick. Only subtopics in the current curriculum can be ticked, so no arbitrary keys get stored; unticking is always allowed.
+
+**Open:**
+- Rohan sends the curriculum file for each course; Claude converts it to the outline format; it is pasted into Admin > Courses > edit.
+- Tick a topic as a test student on the live site.
+- Vercel preview builds fail on every wg-frontend PR (#4 to #11) while production builds succeed. Likely the Preview environment lacks `BACKEND_URL` / prerender data. Worth investigating.
+- Editing a curriculum also changes the public course page; check one course page after the first paste.
+
+## Data Analytics page moved from webigeeks.in to webigeeks.com (2026-12-20)
+
+**Branches and PRs:** backend `feat/lead-source-data-analytics`, `a54d787`, PR #11; frontend `seo/da-page-from-in`, `ef28284`, PR #10. **Merged and live 2026-12-20:** backend `main` `28a4d00` (Render live), then frontend `main` `1fe664c` (Vercel production OK, checked live).
+
+**Why:** the Data Analytics ad page lived on webigeeks.in, and webigeeks.com had only the generic location template at `/data-analytics-course-gurugram`. Moving the full page to the .com URL puts the ad page and the organic page in one place, and noindexing .in stops the two sites competing in Google.
+
+**Backend (`a54d787`):** `src/models/Lead.ts` source enum accepts `data_analytics_page`. 2 new tests in `tests/leadEnquirySync.test.ts`. Suite 364/364 (run serially).
+
+**Frontend (`ef28284`, 27 files):**
+- `src/app/(public)/data-analytics-course-gurugram/` now holds a copy of the .in landing page (hero, curriculum, why WebiGeeks, learning modes, how to join, FAQ, final CTA) inside the site header and footer, replacing `CourseLocationPage`.
+- H1 "Data Analytics Course in Gurugram (Sector 14)"; absolute title "Data Analytics Course in Gurgaon (Sector 14) | Fees & Free Demo | WebiGeeks"; metro line "Near HUDA City Centre & Sikanderpur metro"; Course + FAQPage + LocalBusiness JSON-LD; canonical `https://webigeeks.com/data-analytics-course-gurugram`.
+- Fees card: ₹21,000 one-time / ₹23,000 installments, approved by the owner. This is the only exception to the no-fees rule. `src/__tests__/no-fees-no-claims.test.ts` allows only those two amounts, only in that folder.
+- Forms post to `/api/leads` with `courseInterested` "Data Analytics" and `source` "data_analytics_page". Admin leads and analytics show it as "Data Analytics Page".
+- `next.config.ts`: 301s from `/courses/data-analytics` and `/courses/data-analytics-with-python`; the www redirect now uses `statusCode: 301`; `headers()` sends `X-Robots-Tag: noindex` for hosts webigeeks.in and www.webigeeks.in. The .in page (`src/app/(ads)/lp/data-analytics-course/page.tsx`) also gets a meta noindex.
+- New `src/lib/coursePath.ts` (`coursePath(slug)`), used by course cards, footer, breadcrumb and related links so they link straight to the new URL. `sitemap.ts` drops the Data Analytics `/courses` entry.
+- `FloatingButtons` and `StickyCallbackCTA` are hidden on this route (the page has its own WhatsApp button and sticky CTA).
+
+**Tests:** frontend 84/84, build passes. Backend 364/364 (serial).
+
+**Decisions:** fees shown on this page only, because the owner approved it; the test guard keeps the rule strict everywhere else. Noindex .in rather than redirect it, so running ads keep their landing page.
+
+**Open:**
+- Site WhatsApp number in `src/config/site.ts` differs from the number Rohan expected (both +91 XXXXX XXXXX here). Not changed; waiting on his decision.
+- Submit a form on the live page and check the lead appears with source "Data Analytics Page"; check the 301s; check `X-Robots-Tag` on webigeeks.in; request indexing of the new URL in Search Console.
+- Google Ads final URL: decide whether to keep webigeeks.in or point ads at the new .com page.
+
+## Data Analytics Gurugram page fixed and expanded (2026-12-19, frontend only)
+Commit `4431fd7` on wg-frontend main (another session), live. Pointed /data-analytics-course-gurugram at the live course slug so its Course schema, quick facts, syllabus link and reviews came back; added opt-in full syllabus / projects / careers sections to CourseLocationPage; added Data Analytics FAQs and selling points; first 301 for /courses/data-analytics; fixed the footer fallback link. Replaced the next day by the move of the webigeeks.in page onto this route (section above).
+
 ## Phone notifications (Web Push) for the WhatsApp desk (2026-12-09)
 
-**Branches and PRs:** backend `feat/push-notifications`, commit `e68225d`, PR #9; frontend `feat/push-notifications`, commit `b135282`, PR #8. **Both open, not merged.** Merge backend first, then frontend; both need Rohan's OK.
+**Branches and PRs:** backend `feat/push-notifications`, commit `e68225d`, PR #9; frontend `feat/push-notifications`, commit `b135282`, PR #8. **Merged and live 2026-12-09** (backend `main` `f2eda1e`, frontend `main` `caa7d99`).
 
 **Why:** staff only saw new WhatsApp messages when the inbox was open. Now every inbound message (new chat or reply) pings their phone or computer.
 

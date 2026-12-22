@@ -79,7 +79,7 @@ export const cancelAdmissionSchema = z
     path: ['emailMessage'],
   });
 
-// PATCH /api/students/me/checklist — tick or untick one subtopic.
+// PATCH /api/students/:id/checklist — the admin ticks or unticks one subtopic.
 export const topicChecklistSchema = z.object({
   key: z.string().trim().min(1).max(600),
   done: z.boolean(),

@@ -78,3 +78,9 @@ export const cancelAdmissionSchema = z
     message: 'Email subject and message are required when sending a notice',
     path: ['emailMessage'],
   });
+
+// PATCH /api/students/me/checklist — tick or untick one subtopic.
+export const topicChecklistSchema = z.object({
+  key: z.string().trim().min(1).max(600),
+  done: z.boolean(),
+});

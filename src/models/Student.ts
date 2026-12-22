@@ -67,6 +67,10 @@ export interface IStudent extends Document {
 
   // Do Not Disturb — silences automated outbound messages (installment and
   // AutoPay reminders/alerts). Admin-triggered sends are unaffected.
+  // Topic checklist: keys of the curriculum subtopics this student has ticked
+  // as done (see services/topicChecklist.ts for the key format).
+  completedTopics: string[];
+
   notificationsMuted: boolean;
   notificationsMutedAt?: Date;
   notificationsMutedBy?: mongoose.Types.ObjectId;
@@ -240,6 +244,10 @@ const studentSchema = new Schema<IStudent>(
     },
 
     // Do Not Disturb
+    completedTopics: {
+      type: [String],
+      default: [],
+    },
     notificationsMuted: {
       type: Boolean,
       default: false,

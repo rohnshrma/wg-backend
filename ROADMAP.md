@@ -777,3 +777,80 @@ First production deploy of the Data Analytics landing page redesign, then three 
 - `render` CLI was **not authenticated** this session (401 Unauthorized) — `render login` needs a browser device-auth flow only the user can approve, so Render deploy logs weren't readable. The HTTP probe above was used instead and is stronger evidence anyway. `vercel` CLI was authenticated and `vercel ls wg-frontend --scope rohnshrmas-projects` worked fine.
 - Vercel build note: `npx next build` **fails locally** at the static-prerender step (`fetch failed` / `ECONNREFUSED` on whichever public page a worker reaches first — seen on `/privacy-policy` and `/power-bi-training-gurugram`) whenever no local backend is running. Pre-existing and environmental; `✓ Compiled successfully` + `Finished TypeScript` before it is the signal that matters. Production builds are fine because Vercel sets `BACKEND_URL`.
 - Deploys were done **backend first**, deliberately: the frontend UI calls the new routes, so shipping it first would 404.
+
+---
+
+## Homepage rebuilt to a researched template, plus three AIEO-audit fixes and a self-serving-schema reversal (2026-12-23/24)
+
+Frontend-only. Branch `feat/homepage-rebuild` on `wg-frontend`; backend untouched apart from this file.
+
+**Where this started.** An earlier session produced `frontend/AIEO-AUDIT-REPORT.md` (AI Engine Optimization audit, score 58/100) and left its fixes as uncommitted changes. This session reviewed those changes, corrected them, then rebuilt the homepage.
+
+### The audit recommendation we implemented and then deliberately reverted
+
+Audit item 4 (P1) asked for `Review` + `AggregateRating` schema on `/testimonials`, calling it "the single lowest-risk, highest-clarity structured-data opportunity found in this audit — real data, dedicated page, zero fabrication risk." It was implemented as `testimonialsReviewSchema()` in `src/lib/schema.ts`, attached to the sitewide `#organization` node. **We removed it.** Google's review-snippet documentation, fetched 2026-12-23, is explicit:
+
+> If the entity that's being reviewed controls the reviews about itself, their pages that use `LocalBusiness` or any other type of `Organization` structured data are ineligible for star review feature.
+
+and lists `Organization` as supported "only for sites that capture reviews about **other** organizations."
+
+The audit conflated *not fabricated* with *eligible*. The reviews are real — that was never the problem. Self-serving review markup on your own `Organization`/`LocalBusiness` node cannot produce stars and sits inside Google's spam guidance. Note the audit itself (line 117) **credits** this project for refusing to put the institute's general reviews on a single `Course` node for exactly this reason, then recommends the same move one level up. `courseSchema()`'s existing conditional `aggregateRating` stays — `Course` is not covered by the restriction and remains correct.
+
+Reverted with it: `createdAt` on the `Testimonial` type and its test fixture, which existed only to feed `datePublished`. The backend does return it (`timestamps: true`), so re-adding is cheap if a legitimate use appears.
+
+**If someone re-reads the audit and re-implements item 4, this is why it keeps coming back.** A note to that effect was added inline under item 4 in the audit file.
+
+### Two real bugs found, both pre-existing on `main`
+
+1. **The courses section heading never rendered.** `FeaturedCourses`' header `motion.div` was the only section header on the page without an explicit `transition`, and sat permanently at `opacity: 0`. Invisible in screenshots for the obvious reason; caught by reading computed opacity across every `h2`. One `transition={{ duration: 0.6 }}` fixes it. Worth remembering as a class of bug: **a `whileInView` element that never animates is not missing from the DOM, so DOM-presence assertions pass while the user sees nothing.** Assert computed opacity, not existence.
+
+2. **`AnimatedNumber` froze on a stale value.** `StatsCounter` now derives "Courses running" from the live course count, which arrives after mount. `hasAnimated.current` was never reset, so when `value` changed from the static fallback to the fetched number the guard blocked the re-run and the counter kept showing the fallback — the exact drift the change was meant to remove. Also, the old `setInterval` was never cleared (cleanup only called `observer.disconnect()`), so a mid-flight fetch left a timer writing the stale value. Both fixed; re-arm on every `value` change plus `clearInterval` in cleanup. Covered by `src/__tests__/active-course-titles.test.tsx`, which is **mutation-checked** — commenting out the re-arm line makes it fail.
+
+### Audit fixes kept
+
+- **Audit CRITICAL / item 6.** Every lead form read a stale hardcoded `siteConfig.courses` (10 entries) while `/courses` rendered 14 from the DB, so Digital Marketing and Mobile App Development were unselectable anywhere on the site. New `src/hooks/useActiveCourseTitles.ts` fetches the same `isActive: true` list, falling back to the static array only while loading or on failure. Four components mount it on the homepage (hero, stats, popup, sticky CTA), so the request is **shared via a module-level promise** — one `GET /api/courses` per page load, not four. A rejected fetch clears the cache so a later mount retries rather than being pinned to one failure.
+- `siteConfig.stats.courses` deleted; the stat is derived from the live list.
+- `websiteSchema` (`WebSite` node, `publisher` → `#organization`, deliberately no `SearchAction` since the site has no search) and `foundingDate: "2023"` on the org node, matching what `/about` already states twice.
+
+### Homepage rebuild
+
+Template research: [Canvas Builder's bootcamp-conversion writeup](https://canvasbuilder.co/blog/online-bootcamp-website-designs-convert-visitors-students) for the pattern list, and [Masai School's IIT-Roorkee FDE page](https://www.masaischool.com/program/iit-roorkee/fde) as the best live execution in the Indian market. Both converge on the same spine: outcome-first hero, trust strip immediately below the fold, audience segmentation high up, deliverable-based curriculum copy, social proof repeated at each decision point, long-form over short for a high-consideration purchase.
+
+New section order in `src/app/(public)/page.tsx`:
+
+`HeroSection → StatsCounter → WhoItsFor → FeaturedCourses → HowItWorks → WhyChooseUs → TestimonialsCarousel → NextSteps → HomeFAQ →` Footer CTA
+
+Three new components, everything else reused: `WhoItsFor.tsx` (audience segmentation — the biggest gap against both references), `HowItWorks.tsx` (what the hours actually contain, server component, no client JS), `NextSteps.tsx` (four steps to a first class).
+
+A fourth, `ClosingCTA.tsx`, was **written and then deleted** — it duplicated the Footer's existing sitewide CTA banner sitting directly below it. The banner's copy was rewritten instead. That and the navbar/footer button label are the only two edits outside the homepage; both render on every page.
+
+`WhyChooseUs` went from eight cards to five. The old grid repeated itself: career guidance and internship assistance listed the same three services, and "100% Practical Training", "Industry Projects" and "AI Integrated Curriculum" all said the same thing three ways. That content moved to `HowItWorks` stated as deliverables.
+
+Same palette throughout — `--color-primary` `#1672B8`, accent orange, `heading-section`, `container-custom`, existing gradient/card utilities. **No new design tokens.**
+
+### Copy
+
+Rewritten under the `humanizer` skill. The dominant pattern removed was a "not X but Y" chain — "not a call centre", "no theory-only lectures", "not a bolted-on extra module", "not just a certificate at the end" — four in a row, each inventing a position nobody took. Also cut: "designed with industry experts" (borrowed authority, no named source), "Real stories from real students who transformed their careers", "Get expert guidance — 100% Free", and a "Why Choose Us" badge sitting directly above a heading that said the same thing.
+
+Claims, numbers and the service list are unchanged. Where the page already declined to promise placement, that is now explicit rather than softer: *"We don't promise anyone a job, and you should be wary of an institute that does."*
+
+### End-to-end verification (2026-12-24)
+
+Real stack: local MongoDB → backend `:5001` → frontend `:3000` through the proxy. 12 courses, 28 testimonials in the local DB.
+
+- **Both homepage conversion paths submit and persist.** Hero form → lead `source: 'hero_form'`, `courseInterested: 'Full Stack / MERN Stack Development'`. Sticky callback drawer → `source: 'sticky_cta'`, `courseInterested: 'Power BI'`. Both synced to `enquiries` at stage `new_enquiry`. All four test documents deleted afterwards.
+- **The counter fix proven in the running app, not just in tests:** the stats band rendered **12+**, matching the local DB, rather than freezing on the 14-item static fallback.
+- **One** `GET /api/courses` across the four hook consumers.
+- All 9 headings visible, one `h1`, 34 internal links all 200, zero console errors, no horizontal overflow at 390px.
+
+**Gotcha worth recording:** the first submission returned 500 — `Not allowed by CORS`. The frontend was on `:3111` and `app.ts`'s allowlist only has `:3000` (plus a dev-LAN regex that also pins `:3000`). Not an app bug, but **any preview origin not on that list will fail lead submission the same way.**
+
+**Pre-existing, not fixed:** the inquiry popup auto-opens over the hero with a full-screen backdrop and blocks the sticky CTA underneath until dismissed.
+
+### Open, needs a decision
+
+`siteConfig.stats.yearsExperience` is `6` and renders as "6+ Years teaching", while `/about` says founded 2023 (twice) and `organizationSchema.foundingDate` now asserts `"2023"`. Three sections apart on the same page. **One of them is wrong and neither was changed** — the owner needs to say which.
+
+### Not verified
+
+No production build (local `@next/swc-darwin-arm64` binary missing; `--webpack` compiles and typechecks clean, then fails prerender on `ECONNREFUSED` with no backend — the usual environmental failure documented above). Email/WhatsApp notifications don't send locally: the SMTP credentials in `backend/.env` are rejected by Gmail (`535-5.7.8`), so the backend logs "Email service not configured" on boot. Unknown whether production is affected. Contact-page form and admin CRM UI not exercised.

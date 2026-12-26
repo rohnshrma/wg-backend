@@ -1,16 +1,26 @@
 # TASKS — next session
 
+## 0000. Topic checklist: admin marks topics done (2026-12-22) — committed locally, awaiting Rohan's OK
+
+Branch `feat/admin-marks-checklist` in both `_wt` worktrees, not pushed, no PRs. Rohan asked that he (the admin) marks topics complete, not the student. See `ROADMAP.md` "Topic checklist: admin marks topics done (2026-12-22)".
+
+- [x] Backend `8363d17`: admin `PATCH /api/students/:id/checklist`; `PATCH /api/students/me/checklist` removed; `GET /me/checklist` read-only. 8 tests in `topicChecklist.test.ts`; suite 372/372 (`blog.test.ts` timed out once under load, 44/44 alone).
+- [x] Frontend `6d3b350`: admin student page has checkboxes; My Course shows read-only "Your progress"; CourseForm help text. vitest 92/92.
+- [ ] Rohan's OK to push and open PRs.
+- [ ] Deploy backend first, then frontend (between the two, the live student checkboxes fail to save; no curriculum added yet, so no students affected).
+- [ ] After deploy: tick a subtopic as admin on the live site; check the student sees it read-only.
+
 ## 000. Student topic checklist (2026-12-21) — merged and live 2026-12-22
 
-Backend PR #12 (`main` `a69a936`, Render live 06:42 UTC, 373/373 serially before merge) and frontend PR #11 (`main` `9411680`, Vercel production OK), merged 2026-12-22. `/api/students/me/checklist` returns 401 without login (route live). See `ROADMAP.md` "Student topic checklist (2026-12-21)".
+Backend PR #12 (`main` `a69a936`, Render live 06:42 UTC, 373/373 serially before merge) and frontend PR #11 (`main` `9411680`, Vercel production OK), merged 2026-12-22. `/api/students/me/checklist` returns 401 without login (route live). See `ROADMAP.md` "Student topic checklist (2026-12-21)". The live version lets students tick; being changed so the admin ticks (section 0000).
 
-- [x] Backend: `Student.completedTopics`, `GET/PATCH /api/students/me/checklist`, admin `GET /api/students/:id/checklist`, 9 tests (`feat/topic-checklist`, `45e3617`).
-- [x] Frontend: `TopicChecklist` on My Course and read-only on the admin student page; Curriculum outline box in CourseForm; 8 tests (`feat/topic-checklist`, `da624f7`).
-- [x] Checked end to end locally (in-memory DB): ticks survive reload and an admin curriculum re-save; admin view read-only.
+- [x] Backend: `Student.completedTopics`, `GET/PATCH /api/students/me/checklist`, admin `GET /api/students/:id/checklist`, 9 tests (`feat/topic-checklist`, `45e3617`). Student PATCH replaced by admin PATCH in `8363d17`.
+- [x] Frontend: `TopicChecklist` on My Course and on the admin student page; Curriculum outline box in CourseForm; 8 tests (`feat/topic-checklist`, `da624f7`).
+- [x] Checked end to end locally (in-memory DB): ticks survive reload and an admin curriculum re-save.
 - [ ] Rohan sends the curriculum file for each course; Claude converts it to the outline format; paste into Admin > Courses > edit.
 - [x] Merged backend first, then frontend; both live (2026-12-22).
 - [ ] Investigate Vercel preview builds failing on every wg-frontend PR (#4 to #11) while production succeeds (likely Preview env missing `BACKEND_URL` / prerender data).
-- [ ] Tick a topic as a test student on the live site; check one public course page after the first curriculum paste.
+- [ ] Check one public course page after the first curriculum paste.
 
 ## 00. Data Analytics page on webigeeks.com (2026-12-20) — merged and live
 
@@ -25,7 +35,7 @@ Backend PR #11 (`main` `28a4d00`, Render live) and frontend PR #10 (`main` `1fe6
 
 ## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
 
-Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. `_wt/backend` is on `feat/topic-checklist` as of 2026-12-21. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
+Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. `_wt/backend` is on `feat/admin-marks-checklist` as of 2026-12-22. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
 
 **2026-12-09 — phone notifications (backend PR #9, frontend PR #8, merged and live 2026-12-09):**
 - [ ] Live Chrome test: Rohan clicks Allow on "Get notified of new messages", then "Send a test".

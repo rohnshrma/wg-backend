@@ -38,33 +38,58 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## Topic checklist: admin marks topics done (2026-12-22)
+
+**Status:** committed locally on `feat/admin-marks-checklist` in both repos, not pushed, no PRs; awaiting Rohan's OK. Backend `8363d17`, frontend `6d3b350`.
+
+**Why:** Rohan asked that he (the admin) marks topics complete, not the student.
+
+**Backend (`8363d17`, 4 files):** `src/controllers/checklist.controller.ts` (rewritten), `src/routes/student.routes.ts`, `src/validations/student.validation.ts`, `tests/topicChecklist.test.ts`.
+- New `PATCH /api/students/:id/checklist` `{key, done}` (admin only). Same rules as before: `$addToSet`/`$pull`, only keys in the current curriculum can be ticked, unticking always allowed.
+- Removed `PATCH /api/students/me/checklist`: students can no longer tick.
+- `GET /api/students/me/checklist` stays, read-only. `GET /api/students/:id/checklist` (admin) unchanged.
+- Tests: `tests/topicChecklist.test.ts` now 8 tests, incl. "student can't tick for themselves or anyone else". Full suite 372/372 (`blog.test.ts` timed out once under load; 44/44 alone).
+
+**Frontend (`6d3b350`, 4 files):** `src/components/dashboard/TopicChecklist.tsx`, `src/app/dashboard/course/page.tsx`, `src/components/admin/CourseForm.tsx`, `src/__tests__/topic-checklist.test.tsx`.
+- With `studentId` (Admin > Students > a student): checkboxes the admin ticks, saved via `PATCH /students/:id/checklist`.
+- Without it (Dashboard > My Course): "Your progress", read-only check marks, no checkboxes, with the line "Your trainer ticks each topic off as you complete it."
+- CourseForm help text updated. vitest 92/92.
+
+**Deploy order:** backend first, then frontend. Between the two deploys the live student page still shows checkboxes whose saves fail. Short window; no curriculum has been added yet, so no students are affected.
+
+**Open:**
+- Rohan's OK to push, open PRs and merge (backend first).
+- After deploy: tick a subtopic as admin on the live site and check the student sees it read-only.
+
 ## Student topic checklist (2026-12-21)
+
+> Superseded in part on 2026-12-22: the admin now ticks topics and students only see progress (section above, not live yet).
 
 **Branches and commits:** backend `feat/topic-checklist`, `45e3617`, PR #12; frontend `feat/topic-checklist`, `da624f7`, PR #11. **Merged and live 2026-12-22:** backend `main` `a69a936` (Render live 06:42 UTC; full suite 373/373 serially before merge), then frontend `main` `9411680` (Vercel production deploy OK). Smoke test: `GET /api/students/me/checklist` returns 401 without login (route live).
 
-**What:** approved students see their course curriculum as a checklist (topic = curriculum module, with its subtopics) on Dashboard > My Course and tick subtopics off as they finish them. Admins see the same list read-only on the student's page. Admins can now edit a course's curriculum as a plain-text outline.
+**What:** approved students see their course curriculum as a checklist (topic = curriculum module, with its subtopics) on Dashboard > My Course. As first shipped, students ticked subtopics and admins saw the list read-only; from `8363d17`/`6d3b350` the admin ticks on the student's page and students see read-only progress. Admins can now edit a course's curriculum as a plain-text outline.
 
 **Backend (`45e3617`, 6 files):**
 - `src/models/Student.ts`: `completedTopics` (string[] of keys "normalised module title::normalised subtopic").
 - `src/services/topicChecklist.ts`: `topicKey`, `buildChecklist`, `validKeys`.
 - `src/controllers/checklist.controller.ts`, `src/routes/student.routes.ts`, `src/validations/student.validation.ts`:
-  - `GET /api/students/me/checklist` and `PATCH /api/students/me/checklist` (approved students only). PATCH takes `{key, done}` and uses `$addToSet`/`$pull`. Only keys in the course's current curriculum can be ticked; unticking is always allowed.
-  - `GET /api/students/:id/checklist` (admin, read-only).
-- Tests: `tests/topicChecklist.test.ts`, 9 tests.
+  - As shipped: `GET` and `PATCH /api/students/me/checklist` (approved students only). PATCH takes `{key, done}` and uses `$addToSet`/`$pull`. Only keys in the course's current curriculum can be ticked; unticking is always allowed.
+  - As shipped: `GET /api/students/:id/checklist` (admin, read-only).
+  - From `8363d17`: `PATCH /me/checklist` removed; `PATCH /api/students/:id/checklist` (admin) added; `GET /me/checklist` read-only.
+- Tests: `tests/topicChecklist.test.ts`, 9 tests as shipped, 8 after `8363d17`.
 
 **Frontend (`da624f7`, 7 files):**
-- `src/components/dashboard/TopicChecklist.tsx`: overall and per-topic progress; ticks save at once and roll back if the save fails. Used on `src/app/dashboard/course/page.tsx` (approved students) and read-only on `src/app/admin/students/[id]/page.tsx`.
+- `src/components/dashboard/TopicChecklist.tsx`: overall and per-topic progress; ticks save at once and roll back if the save fails. Used on `src/app/dashboard/course/page.tsx` (approved students) and `src/app/admin/students/[id]/page.tsx`. After `6d3b350` only the admin page has checkboxes.
 - `src/lib/curriculumOutline.ts`: `parseOutline`/`formatOutline`. Topic lines plus "- " subtopic lines; also accepts `*`, `•`, `1.1` numbering and indentation; strips "Module 3:" style prefixes.
 - `src/components/admin/CourseForm.tsx`: new Curriculum outline box. Curriculum was not editable in admin before; it also drives the curriculum on the public course page.
 - Tests: `src/__tests__/curriculum-outline.test.ts` (4), `src/__tests__/topic-checklist.test.tsx` (4).
 
-**Checked:** end to end locally against an in-memory DB: a tick saves and survives a reload; an admin re-save of the curriculum keeps ticks; the admin view is read-only.
+**Checked (student-ticks version):** end to end locally against an in-memory DB: a tick saves and survives a reload; an admin re-save of the curriculum keeps ticks.
 
 **Decisions:** keys are built from the text (module title + subtopic), not positions, so ticks survive the admin re-saving or reordering the curriculum. Renaming a subtopic clears only that one tick. Only subtopics in the current curriculum can be ticked, so no arbitrary keys get stored; unticking is always allowed.
 
 **Open:**
 - Rohan sends the curriculum file for each course; Claude converts it to the outline format; it is pasted into Admin > Courses > edit.
-- Tick a topic as a test student on the live site.
 - Vercel preview builds fail on every wg-frontend PR (#4 to #11) while production builds succeed. Likely the Preview environment lacks `BACKEND_URL` / prerender data. Worth investigating.
 - Editing a curriculum also changes the public course page; check one course page after the first paste.
 

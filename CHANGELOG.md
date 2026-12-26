@@ -2,12 +2,20 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
+## 2026-12-22 — Topic checklist: the admin marks topics done
+
+Not live: committed locally on `feat/admin-marks-checklist` (`8363d17`), awaiting Rohan's OK. Deploy before the frontend change.
+
+- **Changed**: the admin now marks a student's subtopics done (`PATCH /api/students/:id/checklist`, admin only).
+- **Removed**: students can no longer tick their own topics (`PATCH /api/students/me/checklist` is gone); `GET /api/students/me/checklist` stays, read-only.
+- Tests: `topicChecklist.test.ts` now 8, incl. a student can't tick for themselves or anyone else. 372/372.
+
 ## 2026-12-22 — Student topic checklist
 
-Merged and live 2026-12-22: PR #12 (`feat/topic-checklist`, `main` `a69a936`, Render live). Deployed before the frontend change (PR #11).
+Merged and live 2026-12-22: PR #12 (`feat/topic-checklist`, `main` `a69a936`, Render live). Deployed before the frontend change (PR #11). Changed the same day so the admin ticks instead (entry above).
 
-- **New**: approved students can tick off curriculum subtopics as they finish them (`GET/PATCH /api/students/me/checklist`); ticks are saved on the student and survive the admin re-saving or reordering the curriculum.
-- **New**: admins can see a student's checklist, read-only (`GET /api/students/:id/checklist`).
+- **New**: approved students see their curriculum as a checklist (`GET /api/students/me/checklist`); ticks are saved on the student and survive the admin re-saving or reordering the curriculum. As shipped, students ticked (`PATCH /me/checklist`); after `8363d17` the admin ticks.
+- **New**: admins can see a student's checklist (`GET /api/students/:id/checklist`).
 - Tests: 9 new in `topicChecklist.test.ts`.
 
 ## 2026-12-20 — "Data Analytics Page" lead source

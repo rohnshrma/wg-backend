@@ -25,14 +25,13 @@ import {
   deleteStudent,
   getMyDashboard,
 } from '../controllers/student.controller';
-import { getMyChecklist, setMyTopicDone, getStudentChecklist } from '../controllers/checklist.controller';
+import { getMyChecklist, getStudentChecklist, setStudentTopicDone } from '../controllers/checklist.controller';
 
 const router = Router();
 
 // Student self-service
 router.get('/me/dashboard', protect, authorize('student'), getMyDashboard);
 router.get('/me/checklist', protect, authorize('student'), getMyChecklist);
-router.patch('/me/checklist', protect, authorize('student'), validate(topicChecklistSchema), setMyTopicDone);
 router.put(
   '/profile',
   protect,
@@ -44,6 +43,7 @@ router.put(
 // Admin routes
 router.get('/', protect, authorize('admin'), getAllStudents);
 router.get('/:id/checklist', protect, authorize('admin'), getStudentChecklist);
+router.patch('/:id/checklist', protect, authorize('admin'), validate(topicChecklistSchema), setStudentTopicDone);
 router.get('/:id', protect, authorize('admin', 'student'), getStudentById);
 router.put('/:id', protect, updateStudent);
 router.patch('/:id/approve', protect, authorize('admin'), approveStudent);

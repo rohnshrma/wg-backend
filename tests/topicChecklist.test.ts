@@ -63,7 +63,14 @@ describe('buildChecklist', () => {
   });
 });
 
-describe('student topic checklist API', () => {
+async function adminAgent() {
+  await User.create({ email: 'admin@example.com', password: 'Password123', role: 'admin' });
+  const admin = request.agent(app);
+  await admin.post('/api/auth/login').send({ email: 'admin@example.com', password: 'Password123' });
+  return admin;
+}
+
+describe('topic checklist API: the admin marks, the student sees', () => {
   it('shows an approved student their course topics, all unticked at first', async () => {
     const { agent } = await setup();
     const res = await agent.get('/api/students/me/checklist');
@@ -74,25 +81,39 @@ describe('student topic checklist API', () => {
     expect(res.body.data.modules.map((m: any) => m.title)).toEqual(['Excel', 'SQL']);
   });
 
-  it('ticks and unticks a subtopic and keeps it saved', async () => {
+  it("lets the admin tick and untick a student's subtopic, and the student sees it", async () => {
     const { agent, student } = await setup();
+    const admin = await adminAgent();
     const key = topicKey('SQL', 'Joins');
 
-    const tick = await agent.patch('/api/students/me/checklist').send({ key, done: true });
+    const tick = await admin.patch(`/api/students/${student._id}/checklist`).send({ key, done: true });
     expect(tick.status).toBe(200);
     expect(tick.body.data.completed).toBe(1);
     // Ticking twice does not double count.
-    await agent.patch('/api/students/me/checklist').send({ key, done: true });
+    await admin.patch(`/api/students/${student._id}/checklist`).send({ key, done: true });
     expect((await Student.findById(student._id))?.completedTopics).toEqual([key]);
 
-    const untick = await agent.patch('/api/students/me/checklist').send({ key, done: false });
+    const seen = await agent.get('/api/students/me/checklist');
+    expect(seen.body.data.completed).toBe(1);
+
+    const untick = await admin.patch(`/api/students/${student._id}/checklist`).send({ key, done: false });
     expect(untick.body.data.completed).toBe(0);
     expect((await Student.findById(student._id))?.completedTopics).toEqual([]);
   });
 
+  it('does not let a student tick anything, for themselves or anyone else', async () => {
+    const { agent, student } = await setup();
+    const key = topicKey('SQL', 'Joins');
+    expect((await agent.patch('/api/students/me/checklist').send({ key, done: true })).status).toBeGreaterThanOrEqual(400);
+    expect((await agent.patch(`/api/students/${student._id}/checklist`).send({ key, done: true })).status).toBe(403);
+    expect((await agent.get(`/api/students/${student._id}/checklist`)).status).toBe(403);
+    expect((await Student.findById(student._id))?.completedTopics).toEqual([]);
+  });
+
   it('keeps ticks when the admin re-saves or reorders the curriculum', async () => {
-    const { agent, course } = await setup();
-    await agent.patch('/api/students/me/checklist').send({ key: topicKey('Excel', 'Pivot tables'), done: true });
+    const { agent, course, student } = await setup();
+    const admin = await adminAgent();
+    await admin.patch(`/api/students/${student._id}/checklist`).send({ key: topicKey('Excel', 'Pivot tables'), done: true });
 
     await Course.findByIdAndUpdate(course._id, {
       $set: { curriculum: [{ moduleTitle: 'SQL', topics: ['Joins'] }, { moduleTitle: 'Excel', topics: ['Pivot tables', 'Charts'] }] },
@@ -104,37 +125,15 @@ describe('student topic checklist API', () => {
     expect(res.body.data.completed).toBe(1);
   });
 
-  it('refuses a subtopic that is not in the curriculum', async () => {
-    const { agent } = await setup();
-    const res = await agent.patch('/api/students/me/checklist').send({ key: 'excel::macros', done: true });
-    expect(res.status).toBe(400);
+  it('refuses a subtopic that is not in the curriculum, and a malformed request', async () => {
+    const { student } = await setup();
+    const admin = await adminAgent();
+    expect((await admin.patch(`/api/students/${student._id}/checklist`).send({ key: 'excel::macros', done: true })).status).toBe(400);
+    expect((await admin.patch(`/api/students/${student._id}/checklist`).send({ key: topicKey('SQL', 'Joins'), done: 'yes' })).status).toBe(422);
   });
 
-  it('rejects a malformed request', async () => {
-    const { agent } = await setup();
-    const res = await agent.patch('/api/students/me/checklist').send({ key: topicKey('SQL', 'Joins'), done: 'yes' });
-    expect(res.status).toBe(422);
-  });
-
-  it('is closed until the admission is approved', async () => {
+  it('is closed to the student until the admission is approved', async () => {
     const { agent } = await setup('pending');
     expect((await agent.get('/api/students/me/checklist')).status).toBe(403);
-    expect((await agent.patch('/api/students/me/checklist').send({ key: topicKey('SQL', 'Joins'), done: true })).status).toBe(403);
-  });
-
-  it('lets an admin see a student\'s progress, but not another student', async () => {
-    const { agent, student } = await setup();
-    await agent.patch('/api/students/me/checklist').send({ key: topicKey('Excel', 'Formulas'), done: true });
-
-    // A student cannot read anyone's checklist through the admin route.
-    expect((await agent.get(`/api/students/${student._id}/checklist`)).status).toBe(403);
-
-    await User.create({ email: 'admin@example.com', password: 'Password123', role: 'admin' });
-    const admin = request.agent(app);
-    await admin.post('/api/auth/login').send({ email: 'admin@example.com', password: 'Password123' });
-    const res = await admin.get(`/api/students/${student._id}/checklist`);
-    expect(res.status).toBe(200);
-    expect(res.body.data.completed).toBe(1);
-    expect(res.body.data.total).toBe(5);
   });
 });

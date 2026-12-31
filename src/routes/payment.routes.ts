@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { protect, authorize } from '../middleware/auth.middleware';
 import validate from '../middleware/validate.middleware';
 import { createMandateSchema } from '../validations/mandate.validation';
-import { deletePaymentSchema } from '../validations/payment.validation';
+import { deletePaymentSchema, installmentDueDateSchema } from '../validations/payment.validation';
 import {
   getAllPayments,
   exportPayments,
@@ -12,6 +12,7 @@ import {
   getInstallments,
   generateInstallmentPlan,
   markInstallmentPaid,
+  updateInstallmentDueDate,
   deletePayment,
 } from '../controllers/payment.controller';
 import { createMandate, getAllMandates, getStudentMandate, cancelMandate } from '../controllers/mandate.controller';
@@ -27,6 +28,7 @@ router.delete('/:id', protect, authorize('admin'), validate(deletePaymentSchema)
 router.get('/installments/student/:id', protect, getInstallments);
 router.post('/installments/student/:id/generate', protect, authorize('admin'), generateInstallmentPlan);
 router.patch('/installments/:id/pay', protect, authorize('admin'), markInstallmentPaid);
+router.patch('/installments/:id/due-date', protect, authorize('admin'), validate(installmentDueDateSchema), updateInstallmentDueDate);
 
 // UPI AutoPay e-mandate
 router.post('/mandate', protect, authorize('admin'), validate(createMandateSchema), createMandate);

@@ -515,6 +515,37 @@ export const generateInstallmentPlan = asyncHandler(async (req: Request, res: Re
   sendResponse(res, { statusCode: 201, message: 'Installment plan generated', data: installments });
 });
 
+/**
+ * @desc    Change an unpaid installment's due date (admin)
+ * @route   PATCH /api/payments/installments/:id/due-date
+ * @access  Private/Admin
+ *
+ * Status follows the new date: a date in the past makes it overdue, today
+ * or later makes it pending. The reminder flag is reset so the daily
+ * reminders job treats it as a fresh date (it still skips DND/muted
+ * students as before).
+ */
+export const updateInstallmentDueDate = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const installment = await Installment.findById(req.params.id);
+  if (!installment) throw new NotFoundError('Installment not found');
+
+  if (installment.status === 'paid') {
+    throw new BadRequestError("This installment is already paid, so its due date can't be changed");
+  }
+
+  const dueDate = new Date(req.body.dueDate);
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  installment.dueDate = dueDate;
+  installment.status = dueDate < startOfToday ? 'overdue' : 'pending';
+  installment.reminderSent = false;
+  installment.reminderSentAt = undefined;
+  await installment.save();
+
+  sendResponse(res, { message: 'Due date updated', data: { installment } });
+});
+
 export const markInstallmentPaid = asyncHandler(async (req: Request, res: Response): Promise<void> => {
   const { paymentMethod, transactionId } = req.body;
   if (!paymentMethod) throw new BadRequestError('Payment method is required');

@@ -38,6 +38,26 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## Edit joining dates and instalment due dates (2026-12-31)
+
+**Status:** committed locally on `feat/edit-dates` in both `_wt` worktrees: backend `0e76e85`, frontend `d05377d`. Not pushed, no PRs, not live; awaiting Rohan's OK. Deploy backend first.
+
+**Why:** the admin needs to correct a student's joining date and move an unpaid instalment's due date.
+
+**Backend (`0e76e85`, 4 files):** `src/controllers/payment.controller.ts`, `src/routes/payment.routes.ts`, `src/validations/payment.validation.ts`, `tests/editDates.test.ts`.
+- New `PATCH /api/payments/installments/:id/due-date` `{dueDate: "YYYY-MM-DD"}`, admin only, zod `installmentDueDateSchema`.
+- Paid instalments are refused (400).
+- Status follows the new date: past = overdue, otherwise pending.
+- `reminderSent` and `reminderSentAt` are reset, so the daily reminders job treats it as a fresh date. DND/muted students are still skipped.
+- Joining dates were already admin-editable via `PUT /students/:id`; tests now cover that and that an approved (locked) student can't change it.
+- Tests: 7 in `tests/editDates.test.ts`; payment and student suites 42/42.
+
+**Frontend (`d05377d`, 4 files):** new `src/components/admin/EditableDate.tsx` (pencil button, date picker, save/cancel; server errors show in the existing banner and the picker stays open). Used in `src/app/admin/students/[id]/page.tsx` (Joining Date) and `src/components/admin/InstallmentPlanModal.tsx` (each unpaid instalment's due date; paid ones fixed). Tests: `src/__tests__/edit-dates.test.tsx` (5); vitest 97/97, tsc clean, no new lint errors; checked in headless Edge against a local demo backend.
+
+**Decision:** no AutoPay restriction added. Rohan isn't using Razorpay/AutoPay right now; students pay him directly. Revisit if AutoPay is switched on.
+
+**Note:** the backend branch also carries the docs commit `dc6f3e2` (curriculum PDF import). The curriculum PDF import itself is still only on frontend `feat/curriculum-pdf-import` (`e414a8d` plus its changelog commit), also awaiting the push OK.
+
 ## Course curriculum from PDF (2026-12-26, frontend only)
 
 **Status:** committed locally on `feat/curriculum-pdf-import` in `_wt/frontend` (`e414a8d`), not pushed, no PR; awaiting Rohan's OK.

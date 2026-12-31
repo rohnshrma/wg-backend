@@ -2,6 +2,13 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
+## Unreleased (2026-12-31) — Admin can change an instalment's due date
+
+Not live: committed locally on `feat/edit-dates` (`0e76e85`), awaiting Rohan's OK. Deploy before the frontend change.
+
+- **New**: the admin can change an unpaid instalment's due date; paid ones can't be changed. Reminders follow the new date (DND/muted students still get none).
+- Tests: `editDates.test.ts` (7).
+
 ## 2026-12-22 — Topic checklist: the admin marks topics done
 
 Not live: committed locally on `feat/admin-marks-checklist` (`8363d17`), awaiting Rohan's OK. Deploy before the frontend change.

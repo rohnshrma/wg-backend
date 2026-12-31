@@ -40,7 +40,7 @@
 
 ## Edit joining dates and instalment due dates (2026-12-31)
 
-**Status:** committed locally on `feat/edit-dates` in both `_wt` worktrees: backend `0e76e85`, frontend `d05377d`. Not pushed, no PRs, not live; awaiting Rohan's OK. Deploy backend first.
+**Status:** merged and live 2026-12-31, backend first. Backend PR #15 (`main` `a2ef379`); Render deploy `dep-dcqvhb5bedkc7388b2o0` live, finished 06:41 UTC. Smoke test: `PATCH /api/payments/installments/:id/due-date` returns 401 without login, a made-up route returns 404. Frontend PR #15 (`main` `b90a02b`); Vercel production deploy succeeded. Before merging, the frontend branch merged current `main`; the only conflict was `CHANGELOG.md`, both entries kept. Full vitest on the merged code: 104/104 run serially (in parallel `whatsapp-chat.test.tsx` sometimes times out on this low-RAM machine; 18/18 on its own).
 
 **Why:** the admin needs to correct a student's joining date and move an unpaid instalment's due date.
 
@@ -52,21 +52,23 @@
 - Joining dates were already admin-editable via `PUT /students/:id`; tests now cover that and that an approved (locked) student can't change it.
 - Tests: 7 in `tests/editDates.test.ts`; payment and student suites 42/42.
 
-**Frontend (`d05377d`, 4 files):** new `src/components/admin/EditableDate.tsx` (pencil button, date picker, save/cancel; server errors show in the existing banner and the picker stays open). Used in `src/app/admin/students/[id]/page.tsx` (Joining Date) and `src/components/admin/InstallmentPlanModal.tsx` (each unpaid instalment's due date; paid ones fixed). Tests: `src/__tests__/edit-dates.test.tsx` (5); vitest 97/97, tsc clean, no new lint errors; checked in headless Edge against a local demo backend.
+**Frontend (`d05377d`, 4 files):** new `src/components/admin/EditableDate.tsx` (pencil button, date picker, save/cancel; server errors show in the existing banner and the picker stays open). Used in `src/app/admin/students/[id]/page.tsx` (Joining Date) and `src/components/admin/InstallmentPlanModal.tsx` (each unpaid instalment's due date; paid ones fixed). Tests: `src/__tests__/edit-dates.test.tsx` (5); vitest 97/97 on the branch, tsc clean, no new lint errors; checked in headless Edge against a local demo backend.
 
 **Decision:** no AutoPay restriction added. Rohan isn't using Razorpay/AutoPay right now; students pay him directly. Revisit if AutoPay is switched on.
 
-**Note:** the backend branch also carries the docs commit `dc6f3e2` (curriculum PDF import). The curriculum PDF import itself is still only on frontend `feat/curriculum-pdf-import` (`e414a8d` plus its changelog commit), also awaiting the push OK.
+**Open:** Rohan to change a joining date and an instalment due date on a real student on the live admin, and check the next reminder run uses the new date.
 
 ## Course curriculum from PDF (2026-12-26, frontend only)
 
-**Status:** committed locally on `feat/curriculum-pdf-import` in `_wt/frontend` (`e414a8d`), not pushed, no PR; awaiting Rohan's OK.
+**Status:** merged and live 2026-12-31: frontend PR #14 (`feat/curriculum-pdf-import`, `main` `5c595a7`), included in the Vercel production deploy of `b90a02b`. No backend change.
 
 **Why:** Rohan wants to upload a course's curriculum PDF and have the topics and subtopics pulled out, instead of typing them.
 
 **What:** Admin > Courses > Curriculum box has a "Read from PDF" button. pdf.js reads the PDF in the browser (nothing is uploaded or stored) and fills the outline box for review; Undo restores the old text; Save works as before, so the admin topic checklist uses the new list. The reader (`src/lib/curriculumPdf.ts`) works from layout: font size picks out topic headings, bigger section headings (Projects, Tools) end the list, two-column bullets are read column by column and wrapped bullets are rejoined. Tested on both curriculum PDFs in `public/downloads` and in headless Edge.
 
 **Limits:** scanned (image-only) PDFs have no text to read; a PDF with a very different layout may need hand fixes in the box before saving.
+
+**Open:** Rohan to try "Read from PDF" on each course's real PDF in production, check the outline and save.
 
 ## Topic checklist: admin marks topics done (2026-12-22)
 
@@ -93,7 +95,7 @@
 
 ## Student topic checklist (2026-12-21)
 
-> Superseded in part on 2026-12-22: the admin now ticks topics and students only see progress (section above, not live yet).
+> Superseded in part on 2026-12-22: the admin now ticks topics and students only see progress (section above, merged and live 2026-12-26).
 
 **Branches and commits:** backend `feat/topic-checklist`, `45e3617`, PR #12; frontend `feat/topic-checklist`, `da624f7`, PR #11. **Merged and live 2026-12-22:** backend `main` `a69a936` (Render live 06:42 UTC; full suite 373/373 serially before merge), then frontend `main` `9411680` (Vercel production deploy OK). Smoke test: `GET /api/students/me/checklist` returns 401 without login (route live).
 

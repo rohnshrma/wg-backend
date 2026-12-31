@@ -2,16 +2,16 @@
 
 Notable changes to the backend. Full context and rationale for each entry lives in `ROADMAP.md`; this file is a scannable index.
 
-## Unreleased (2026-12-31) — Admin can change an instalment's due date
+## 2026-12-31 — Admin can change an instalment's due date
 
-Not live: committed locally on `feat/edit-dates` (`0e76e85`), awaiting Rohan's OK. Deploy before the frontend change.
+Merged and live 2026-12-31: PR #15 (`feat/edit-dates`, `main` `a2ef379`, Render live 06:41 UTC). Deployed before the frontend change (frontend PR #15).
 
 - **New**: the admin can change an unpaid instalment's due date; paid ones can't be changed. Reminders follow the new date (DND/muted students still get none).
 - Tests: `editDates.test.ts` (7).
 
 ## 2026-12-22 — Topic checklist: the admin marks topics done
 
-Not live: committed locally on `feat/admin-marks-checklist` (`8363d17`), awaiting Rohan's OK. Deploy before the frontend change.
+Merged 2026-12-26: PR #14 (`feat/admin-marks-checklist`, `main` `f179ed2`, Render live). Deployed before the frontend change (frontend PR #13).
 
 - **Changed**: the admin now marks a student's subtopics done (`PATCH /api/students/:id/checklist`, admin only).
 - **Removed**: students can no longer tick their own topics (`PATCH /api/students/me/checklist` is gone); `GET /api/students/me/checklist` stays, read-only.

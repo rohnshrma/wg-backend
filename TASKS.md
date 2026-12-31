@@ -1,6 +1,13 @@
 # TASKS — next session
 
-## 0000. Topic checklist: admin marks topics done (2026-12-22) — committed locally, awaiting Rohan's OK
+## 00000. Course curriculum from PDF (2026-12-26) — committed locally, awaiting Rohan's OK to push
+Frontend only, `_wt/frontend` branch `feat/curriculum-pdf-import`, commit `e414a8d`; not pushed, no PR, not live. No backend change.
+- [x] "Read from PDF" button in the Admin > Courses Curriculum box; pdf.js (`pdfjs-dist` 4.10.38) reads it in the browser, nothing uploaded; Undo; Save as before so the topic checklist uses the new list.
+- [x] `src/lib/curriculumPdf.ts` layout-based reader (topics from the heading size that leads into body text; bigger headings end the curriculum; two-column bullets; wrapped bullets rejoined; single-size fallback to outline rules; scanned-PDF message). New `src/types/pdfjs-worker.d.ts`; `CourseForm.tsx` changed.
+- [x] Tests: `curriculum-pdf.test.ts` on real PDFs (Data Analytics 10 topics / 69 subtopics; MERN 13 topics), `course-form-pdf.test.tsx` (3). vitest 99/99, tsc clean; checked in headless Edge against the local demo backend.
+- [ ] Rohan's OK to push and open the PR; after deploy, try it on each course's PDF before saving.
+
+## 0000. Topic checklist: admin marks topics done (2026-12-22) — merged 2026-12-26 (backend PR #14 `f179ed2`, frontend PR #13 `e8e28a2`)
 
 Branch `feat/admin-marks-checklist` in both `_wt` worktrees, not pushed, no PRs. Rohan asked that he (the admin) marks topics complete, not the student. See `ROADMAP.md` "Topic checklist: admin marks topics done (2026-12-22)".
 

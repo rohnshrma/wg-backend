@@ -38,9 +38,19 @@
   - `wg-frontend`: **13 files of unrelated in-progress work that is not mine and was deliberately left uncommitted** — `src/__tests__/testimonials-content.test.tsx`, `src/app/(public)/contact/ContactContent.tsx`, `src/app/(public)/testimonials/page.tsx`, `src/app/layout.tsx`, `src/components/home/HeroSection.tsx`, `src/components/home/StatsCounter.tsx`, `src/components/layout/StickyCallbackCTA.tsx`, `src/components/popups/InquiryPopup.tsx`, `src/config/site.ts`, `src/lib/schema.ts`, `src/types/testimonial.ts`, plus untracked `AIEO-AUDIT-REPORT.md` and `src/hooks/useActiveCourseTitles.ts`. Looks like a testimonials/SEO/AIEO-audit initiative mid-flight. **It was excluded from the 2026-10-08 deploy on purpose**, because push-to-`main` auto-deploys and shipping half-finished work to production was not wanted. Don't commit it blind, and don't recreate it from scratch on another machine assuming it's missing.
   - **Practical consequence:** to actually continue elsewhere, that work has to leave this machine first. Pushing to `main` deploys to production immediately; pushing to a **feature branch** does not (Render only auto-deploys `main`; Vercel will build a preview, which is harmless). Prefer the branch when the goal is just portability rather than release.
 
+## Course curriculum from PDF (2026-12-26, frontend only)
+
+**Status:** committed locally on `feat/curriculum-pdf-import` in `_wt/frontend` (`e414a8d`), not pushed, no PR; awaiting Rohan's OK.
+
+**Why:** Rohan wants to upload a course's curriculum PDF and have the topics and subtopics pulled out, instead of typing them.
+
+**What:** Admin > Courses > Curriculum box has a "Read from PDF" button. pdf.js reads the PDF in the browser (nothing is uploaded or stored) and fills the outline box for review; Undo restores the old text; Save works as before, so the admin topic checklist uses the new list. The reader (`src/lib/curriculumPdf.ts`) works from layout: font size picks out topic headings, bigger section headings (Projects, Tools) end the list, two-column bullets are read column by column and wrapped bullets are rejoined. Tested on both curriculum PDFs in `public/downloads` and in headless Edge.
+
+**Limits:** scanned (image-only) PDFs have no text to read; a PDF with a very different layout may need hand fixes in the box before saving.
+
 ## Topic checklist: admin marks topics done (2026-12-22)
 
-**Status:** committed locally on `feat/admin-marks-checklist` in both repos, not pushed, no PRs; awaiting Rohan's OK. Backend `8363d17`, frontend `6d3b350`.
+**Status:** merged 2026-12-26: backend PR #14 (`f179ed2`, Render live), frontend PR #13 (`e8e28a2`, Vercel production).
 
 **Why:** Rohan asked that he (the admin) marks topics complete, not the student.
 

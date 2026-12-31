@@ -1,33 +1,34 @@
 # TASKS — next session
 
-## 000000. Edit joining dates and instalment due dates (2026-12-31) — committed locally, awaiting Rohan's OK to push
-Branch `feat/edit-dates` in both `_wt` worktrees (backend on top of `origin/main` `f179ed2`). Backend `0e76e85`, frontend `d05377d`; not pushed, no PRs, not live. See `ROADMAP.md` "Edit joining dates and instalment due dates (2026-12-31)".
+## 000000. Edit joining dates and instalment due dates (2026-12-31) — merged and live 2026-12-31
+Backend PR #15 (`main` `a2ef379`, Render deploy `dep-dcqvhb5bedkc7388b2o0` live 06:41 UTC) and frontend PR #15 (`main` `b90a02b`, Vercel production OK), merged 2026-12-31, backend first. Smoke test: `PATCH /api/payments/installments/:id/due-date` returns 401 without login; a made-up route returns 404. See `ROADMAP.md` "Edit joining dates and instalment due dates (2026-12-31)".
 - [x] Backend: admin-only `PATCH /api/payments/installments/:id/due-date` `{dueDate: "YYYY-MM-DD"}` (zod `installmentDueDateSchema`). Paid instalments get a 400; status follows the new date (past = overdue, else pending); `reminderSent`/`reminderSentAt` reset so the reminders job treats it as a fresh date. DND/muted students still skipped.
 - [x] Joining date: already admin-editable through `PUT /students/:id`; now covered by tests (incl. an approved, locked student can't change it).
 - [x] Backend tests: new `tests/editDates.test.ts` (7); payment and student suites 42/42.
-- [x] Frontend: new `src/components/admin/EditableDate.tsx` (pencil, date picker, save/cancel). Used for Joining Date on Admin > Students > a student, and each unpaid instalment's due date in the Installments window (paid ones fixed). New `src/__tests__/edit-dates.test.tsx` (5); vitest 97/97, tsc clean, no new lint errors; checked in headless Edge against the local demo backend.
+- [x] Frontend: new `src/components/admin/EditableDate.tsx` (pencil, date picker, save/cancel). Used for Joining Date on Admin > Students > a student, and each unpaid instalment's due date in the Installments window (paid ones fixed). New `src/__tests__/edit-dates.test.tsx` (5); tsc clean, no new lint errors; checked in headless Edge against the local demo backend.
 - [x] Decided: no AutoPay restriction. Rohan isn't using Razorpay/AutoPay right now; students pay him directly.
-- [ ] Rohan's OK to push both branches and open PRs.
-- [ ] Deploy backend first, then frontend (the frontend due-date pencil calls the new route).
-- [ ] After deploy: change one test instalment's due date and one joining date on the live admin; check the next reminder run uses the new date.
+- [x] Pushed both branches; backend PR #15 and frontend PR #15 opened and merged (2026-12-31).
+- [x] Frontend branch merged current `main` before merging; only conflict was `CHANGELOG.md`, both entries kept.
+- [x] Full vitest on the merged frontend: 104/104 run serially. In parallel `whatsapp-chat.test.tsx` sometimes times out on this low-RAM machine; 18/18 on its own.
+- [x] Deployed backend first, then frontend.
+- [ ] Rohan: change a joining date and an instalment due date on a real student on the live admin; check the next reminder run uses the new date.
 - [ ] If AutoPay comes back: decide whether a due date tied to a Razorpay mandate may be edited.
-- This branch also carries the docs commit `dc6f3e2` (curriculum PDF import, checklist merge).
 
-## 00000. Course curriculum from PDF (2026-12-26) — committed locally, awaiting Rohan's OK to push
-Frontend only, `_wt/frontend` branch `feat/curriculum-pdf-import`, commit `e414a8d`; not pushed, no PR, not live. No backend change.
+## 00000. Course curriculum from PDF (2026-12-26) — merged and live 2026-12-31
+Frontend only: PR #14 (`feat/curriculum-pdf-import`, `main` `5c595a7`), merged 2026-12-31; live in the same Vercel production deploy as `b90a02b`. No backend change.
 - [x] "Read from PDF" button in the Admin > Courses Curriculum box; pdf.js (`pdfjs-dist` 4.10.38) reads it in the browser, nothing uploaded; Undo; Save as before so the topic checklist uses the new list.
 - [x] `src/lib/curriculumPdf.ts` layout-based reader (topics from the heading size that leads into body text; bigger headings end the curriculum; two-column bullets; wrapped bullets rejoined; single-size fallback to outline rules; scanned-PDF message). New `src/types/pdfjs-worker.d.ts`; `CourseForm.tsx` changed.
-- [x] Tests: `curriculum-pdf.test.ts` on real PDFs (Data Analytics 10 topics / 69 subtopics; MERN 13 topics), `course-form-pdf.test.tsx` (3). vitest 99/99, tsc clean; checked in headless Edge against the local demo backend.
-- [ ] Rohan's OK to push and open the PR; after deploy, try it on each course's PDF before saving.
+- [x] Tests: `curriculum-pdf.test.ts` on real PDFs (Data Analytics 10 topics / 69 subtopics; MERN 13 topics), `course-form-pdf.test.tsx` (3). vitest 99/99 on the branch, tsc clean; checked in headless Edge against the local demo backend.
+- [x] Pushed, PR #14 opened and merged (2026-12-31).
+- [ ] Rohan: try "Read from PDF" on each course's real PDF in production; check the outline and save.
 
 ## 0000. Topic checklist: admin marks topics done (2026-12-22) — merged 2026-12-26 (backend PR #14 `f179ed2`, frontend PR #13 `e8e28a2`)
 
-Branch `feat/admin-marks-checklist` in both `_wt` worktrees, not pushed, no PRs. Rohan asked that he (the admin) marks topics complete, not the student. See `ROADMAP.md` "Topic checklist: admin marks topics done (2026-12-22)".
+Built on branch `feat/admin-marks-checklist` in both `_wt` worktrees. Rohan asked that he (the admin) marks topics complete, not the student. See `ROADMAP.md` "Topic checklist: admin marks topics done (2026-12-22)".
 
 - [x] Backend `8363d17`: admin `PATCH /api/students/:id/checklist`; `PATCH /api/students/me/checklist` removed; `GET /me/checklist` read-only. 8 tests in `topicChecklist.test.ts`; suite 372/372 (`blog.test.ts` timed out once under load, 44/44 alone).
 - [x] Frontend `6d3b350`: admin student page has checkboxes; My Course shows read-only "Your progress"; CourseForm help text. vitest 92/92.
-- [ ] Rohan's OK to push and open PRs.
-- [ ] Deploy backend first, then frontend (between the two, the live student checkboxes fail to save; no curriculum added yet, so no students affected).
+- [x] Pushed, PRs opened and merged 2026-12-26, backend PR #14 first, then frontend PR #13.
 - [ ] After deploy: tick a subtopic as admin on the live site; check the student sees it read-only.
 
 ## 000. Student topic checklist (2026-12-21) — merged and live 2026-12-22
@@ -55,7 +56,7 @@ Backend PR #11 (`main` `28a4d00`, Render live) and frontend PR #10 (`main` `1fe6
 
 ## 0. WhatsApp + AI admissions desk (started 2026-12-01) — CURRENT PRIORITY
 
-Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. `_wt/backend` is on `feat/admin-marks-checklist` as of 2026-12-22. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
+Built in the `_wt/backend` + `_wt/frontend` worktrees. M1, M2 and attachments **merged, deployed and switched on** (2026-12-03). Every push or merge to `main` needs his explicit OK. `_wt/backend` and `_wt/frontend` are on `main` (up to date with `origin/main`) as of 2026-12-31. Runbooks: `docs/WHATSAPP_SETUP.md`, `docs/LEAD_CAPTURE_SETUP.md`. See `ROADMAP.md` "M3 AI agent, pen test, M4 analytics (2026-12-08)".
 
 **2026-12-09 — phone notifications (backend PR #9, frontend PR #8, merged and live 2026-12-09):**
 - [ ] Live Chrome test: Rohan clicks Allow on "Get notified of new messages", then "Send a test".
